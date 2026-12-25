@@ -9,11 +9,12 @@ using System.Text;
 
 namespace SnippingTool
 {
+    enum Say { Reload = 3, Ready, None, Busy, Cover }
+
     static class Native
     {
         [StructLayout(LayoutKind.Sequential)] struct Rect { public int L, T, R, B; }
         delegate bool EnumProc(IntPtr h, IntPtr l);
-        public delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
 
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -27,7 +28,8 @@ namespace SnippingTool
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string name);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-        [DllImport("user32.dll")] static extern bool ChangeWindowMessageFilterEx(IntPtr h, uint m, uint a, IntPtr s);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr x);
         [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out Rect r, int n);
@@ -38,13 +40,7 @@ namespace SnippingTool
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint f, IntPtr t, out IntPtr p);
 
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
-        [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookEx(int id, HookProc p, IntPtr mod, uint thread);
-        [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr h);
-        [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string s);
-
-        public static readonly uint SnipMessage = RegisterWindowMessage("MerrickBro.Snipping-Tool.Snip");
+        static readonly uint SnipMessage = RegisterWindowMessage("MerrickBro.Snipping-Tool.Snip");
 
         // -= Copy what is on screen =-
         public static Bitmap Grab(Rectangle r)
@@ -53,6 +49,17 @@ namespace SnippingTool
             var b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb);
             using (var g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
             return b;
+        }
+
+        // -= Take the last thumbnail down so it is not in the next snip =-
+        public static void CloseThumbs()
+        {
+            EnumWindows((h, l) =>
+            {
+                var name = new StringBuilder(32);
+                if (IsWindowVisible(h) && GetWindowText(h, name, 32) > 0 && name.ToString() == Thumb.Name) SendMessageTimeout(h, 0x10, IntPtr.Zero, IntPtr.Zero, 2, 300, out _);
+                return true;
+            }, IntPtr.Zero);
         }
 
         // -= Visible windows, front to back =-
@@ -97,10 +104,17 @@ namespace SnippingTool
             AttachThreadInput(me, other, false);
         }
 
-        // -= Tell the copy already running to start a snip or open its settings =-
-        public static void Signal(bool settings) { PostMessage(FindWindow(null, Listener), SnipMessage, (IntPtr)(settings ? 1 : 0), IntPtr.Zero); }
-        public const string Listener = "Snipping-Tool.Listener";
-        public static void Listen(IntPtr h) { ChangeWindowMessageFilterEx(h, SnipMessage, 1, IntPtr.Zero); }
+        // -= Talk to the listener, the small program that owns the shortcut and tray icon =-
+        static IntPtr Listener() { return FindWindow("Snipping-Tool.Listener", null); }
+        public static void Tell(Say what, IntPtr l = default) { PostMessage(Listener(), SnipMessage, (IntPtr)(int)what, l); }
+
+        public static void CloseListener()
+        {
+            PostMessage(Listener(), 0x10, IntPtr.Zero, IntPtr.Zero);
+            for (var i = 0; i < 60 && Listener() != IntPtr.Zero; i++) System.Threading.Thread.Sleep(50);
+        }
+
+        public static IntPtr Window(string title) { return FindWindow(null, title); }
 
         // -= The Windows Screenshots folder, wherever it was moved to =-
         public static string Screenshots()

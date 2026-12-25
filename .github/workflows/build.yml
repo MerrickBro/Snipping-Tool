@@ -35,8 +35,9 @@ jobs:
           if ($LASTEXITCODE) { throw "build failed" }
           dotnet build app/Snipping-Tool.csproj -c Release -o old -p:FileVersion=0.0.1
           if ($LASTEXITCODE) { throw "build failed" }
+          foreach ($b in @($env:VERSION, "out"), @("0.0.1", "old")) { cmd /c listener\build.cmd $b[0] $b[1]; if ($LASTEXITCODE) { throw "listener build failed" } }
           New-Item -ItemType Directory -Force pkg | Out-Null
-          Copy-Item out/Snipping-Tool.exe, out/Snipping-Tool.exe.config, THIRD-PARTY.txt pkg/
+          Copy-Item out/Snipping-Tool.exe, out/Snipping-Tool-Window.exe, out/Snipping-Tool-Window.exe.config, THIRD-PARTY.txt pkg/
 
       - name: Installer
         shell: pwsh

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Web.Script.Serialization;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace SnippingTool
@@ -19,15 +19,34 @@ namespace SnippingTool
         static readonly string Where = Path.Combine(Dir, "settings.json");
         public string Target => string.IsNullOrEmpty(Folder) ? Native.Screenshots() : Folder;
 
+        // -= Read by hand: the JSON library would slow every snip down =-
         public static Settings Read()
         {
-            try { return new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(Where)) ?? new Settings(); }
-            catch (Exception) { return new Settings(); }
+            var s = new Settings();
+            try
+            {
+                var text = File.ReadAllText(Where);
+                bool Flag(string name, bool other) { var m = Regex.Match(text, "\"" + name + "\":(true|false)"); return m.Success ? m.Groups[1].Value == "true" : other; }
+                s.Save = Flag("Save", s.Save);
+                s.Thumbnail = Flag("Thumbnail", s.Thumbnail);
+                s.AutoUpdate = Flag("AutoUpdate", s.AutoUpdate);
+                s.PrintScreen = Flag("PrintScreen", s.PrintScreen);
+                s.OverAdmin = Flag("OverAdmin", s.OverAdmin);
+                var folder = Regex.Match(text, "\"Folder\":\"((?:[^\"\\\\]|\\\\.)*)\"");
+                if (folder.Success) s.Folder = Regex.Unescape(folder.Groups[1].Value);
+                var mode = Regex.Match(text, "\"Mode\":([0-3])\\b");
+                if (mode.Success) s.Mode = (Mode)int.Parse(mode.Groups[1].Value);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { }
+            return s;
         }
 
         public void Write()
         {
-            try { Directory.CreateDirectory(Dir); File.WriteAllText(Where, new JavaScriptSerializer().Serialize(this)); }
+            string Flag(bool b) => b ? "true" : "false";
+            var folder = Folder == null ? "null" : "\"" + Folder.Replace("\\", "\\\\") + "\"";
+            var text = "{\"Save\":" + Flag(Save) + ",\"Thumbnail\":" + Flag(Thumbnail) + ",\"AutoUpdate\":" + Flag(AutoUpdate) + ",\"PrintScreen\":" + Flag(PrintScreen) + ",\"OverAdmin\":" + Flag(OverAdmin) + ",\"Folder\":" + folder + ",\"Mode\":" + (int)Mode + "}";
+            try { Directory.CreateDirectory(Dir); File.WriteAllText(Where, text); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
     }
@@ -47,6 +66,12 @@ namespace SnippingTool
                 try { using (var f = new FileStream(file, FileMode.CreateNew)) f.Write(png, 0, png.Length); return file; }
                 catch (IOException) when (File.Exists(file)) { }
             }
+        }
+
+        public static bool Copy(string text)
+        {
+            try { Clipboard.SetDataObject(new DataObject(DataFormats.UnicodeText, text), true, 10, 60); return true; }
+            catch (ExternalException) { return false; }
         }
 
         // -= PNG keeps see-through parts, the plain bitmap is for older programs =-

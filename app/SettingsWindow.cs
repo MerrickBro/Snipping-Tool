@@ -9,6 +9,7 @@ namespace SnippingTool
     class SettingsWindow : Form
     {
         // --== VARIABLES ==--
+        public const string Title = "Snipping-Tool";
         readonly float scale;
         readonly Font font;
         readonly List<KeyValuePair<string, int>> rows = new List<KeyValuePair<string, int>>();
@@ -19,7 +20,7 @@ namespace SnippingTool
         {
             this.scale = scale;
             font = Look.Font(17 * scale);
-            Text = "Snipping-Tool";
+            Text = Title;
             AutoScaleMode = AutoScaleMode.None;
             BackColor = Look.Back;
             FormBorderStyle = FormBorderStyle.FixedSingle;

@@ -1,4 +1,4 @@
-// --== SNIPPING-TOOL ==--
+// --== SNIPPING-TOOL WINDOWS ==--
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -12,29 +12,66 @@ namespace SnippingTool
 {
     static class Program
     {
+        // -= Started by the listener for one job, gone when its windows close =-
         [STAThread]
         static int Main(string[] args)
         {
-            if (args.Length == 2 && args[0] == "--task") return (args[1] == "on" ? Startup.MakeTask() : args[1] == "update" ? Startup.MakeUpdateTask() : Startup.DropTask()) ? 0 : 1;
-            if (args.Contains("--update")) return UpdateNow();
-            if (args.Length == 2 && args[0] == "--update-test") return UpdateTest(args[1]);
-            if (args.Contains("--remove")) return Remove();
-            if (args.Contains("--startup-on")) Startup.On = true;
-            if (args.Contains("--startup-off")) Startup.On = false;
-            if (Settings.Read().OverAdmin && !Startup.Admin && Startup.RunTask()) return 0;
-            using (var one = new Mutex(false, @"Local\MerrickBro.Snipping-Tool"))
+            var what = args.FirstOrDefault() ?? "--snip";
+            if (what == "--snip" || what == "--text") return Snip(what == "--text");
+            if (what == "--task") return (args[1] == "on" ? Startup.MakeTask() : args[1] == "update" ? Startup.MakeUpdateTask() : Startup.DropTask()) ? 0 : 1;
+            if (what == "--startup-on" || what == "--startup-off") { Startup.On = what == "--startup-on"; return 0; }
+            if (what == "--auto") return Auto();
+            if (what == "--update") return UpdateNow();
+            if (what == "--update-test") return UpdateTest(args[1]);
+            if (what == "--remove") return Remove();
+            if (what == "--folder") { Session.Folder(Settings.Read(), null); return 0; }
+            using (var one = new Mutex(true, @"Local\MerrickBro.Snipping-Tool.Settings", out var first))
             {
-                bool first;
-                try { first = one.WaitOne(args.Contains("--again") ? 5000 : 0); }
-                catch (AbandonedMutexException) { first = true; }
-                catch (UnauthorizedAccessException) { first = false; }
-                if (!first) { if (!args.Contains("--quiet")) Native.Signal(args.Contains("--settings")); return 0; }
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new App());
-                one.ReleaseMutex();
+                if (!first) { Native.Front(Native.Window(SettingsWindow.Title)); return 0; }
+                Start(s => s.OpenSettings(what == "--check" || what == "--install"));
             }
             return 0;
+        }
+
+        static void Start(Action<Session> go)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            using (var s = new Session()) { go(s); Application.Run(s); }
+        }
+
+        // -= The screen is copied before anything else loads =-
+        static int Snip(bool text)
+        {
+            using (var cover = new Mutex(false, @"Local\MerrickBro.Snipping-Tool.Cover"))
+            {
+                try { if (!cover.WaitOne(0)) return 0; } catch (AbandonedMutexException) { }
+                var before = Native.GetForegroundWindow();
+                var area = SystemInformation.VirtualScreen;
+                Native.CloseThumbs();
+                Bitmap frame;
+                try { frame = Native.Grab(area); } catch (System.ComponentModel.Win32Exception) { return 1; }
+                Start(s => s.Snip(frame, area, before, text, cover));
+            }
+            return 0;
+        }
+
+        // -= Regular check: install when nothing is open, otherwise tell the listener =-
+        static int Auto()
+        {
+            try
+            {
+                var found = Task.Run(() => Updater.Check(Updater.Now)).Result;
+                if (found == null) { Native.Tell(Say.None); return 0; }
+                if (Settings.Read().AutoUpdate)
+                {
+                    if (Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1) { Native.Tell(Say.Busy); return 0; }
+                    if (Startup.RunUpdateTask()) return 0;
+                }
+                Session.Ready(found);
+                return 0;
+            }
+            catch (AggregateException) { return 1; }
         }
 
         // -= Undo what the app set up for this user =-
@@ -71,82 +108,40 @@ namespace SnippingTool
         }
     }
 
-    // --== TRAY APP ==--
-    class App : ApplicationContext
+    // --== ONE JOB ==--
+    class Session : ApplicationContext
     {
         // --== VARIABLES ==--
         readonly Settings cfg = Settings.Read();
-        readonly NotifyIcon tray = new NotifyIcon();
-        readonly Hotkey hotkey = new Hotkey();
-        readonly Listener ear;
-        readonly System.Windows.Forms.Timer look = new System.Windows.Forms.Timer { Interval = 15000 };
-        readonly ToolStripMenuItem updateItem;
-        SnipScreen screen;
-        Thumb thumb;
         SettingsWindow window;
         Release found;
-        Version told;
         bool busy;
-        int editing;
+        int open;
 
-        class Listener : Form
-        {
-            readonly Action snip, settings;
-            public Listener(Action a, Action b) { snip = a; settings = b; Text = Native.Listener; ShowInTaskbar = false; CreateHandle(); Native.Listen(Handle); }
-            protected override void WndProc(ref Message m) { if (m.Msg == Native.SnipMessage) ((int)m.WParam == 1 ? settings : snip)(); else base.WndProc(ref m); }
-        }
+        // -= Leave once the last window is closed =-
+        void Hold() { open++; }
+        void Let() { if (--open == 0) ExitThread(); }
 
-        public App()
-        {
-            ear = new Listener(Snip, OpenSettings);
-            hotkey.PrintScreen = cfg.PrintScreen;
-            hotkey.Pressed += () => ear.BeginInvoke((Action)Snip);
-            hotkey.Key += k => ear.BeginInvoke((Action)(() => screen?.Hit(k)));
-
-            var menu = new ContextMenuStrip { Renderer = new MenuLook(), ShowImageMargin = false, BackColor = Look.Back, Font = Look.Font(16 * Native.Scale(Screen.PrimaryScreen.Bounds.Location)) };
-            void Add(string t, Action a) => menu.Items.Add(t, null, (s, e) => a());
-            Add("SNIP", Snip);
-            Add("SNIP IN 3 SECONDS", async () => { await Task.Delay(3000); Snip(); });
-            menu.Items.Add(new ToolStripSeparator());
-            Add("OPEN FOLDER", () => Folder(null));
-            Add("SETTINGS", OpenSettings);
-            Add("CHECK FOR UPDATE", ClickUpdate);
-            updateItem = (ToolStripMenuItem)menu.Items[menu.Items.Count - 1];
-            menu.Items.Add(new ToolStripSeparator());
-            Add("EXIT", ExitThread);
-
-            tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            tray.Text = "Snipping-Tool";
-            tray.ContextMenuStrip = menu;
-            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Snip(); };
-            tray.BalloonTipClicked += (s, e) => OpenSettings();
-            tray.Visible = true;
-
-            look.Tick += async (s, e) => { look.Interval = 3 * 3600 * 1000; await Auto(); };
-            look.Start();
-        }
+        static Icon Face() { return Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
 
         // --== SNIP ==--
-        void Snip()
+        public void Snip(Bitmap frame, Rectangle area, IntPtr before, bool text, Mutex cover)
         {
-            if (screen != null) return;
-            thumb?.Close();
-            var area = SystemInformation.VirtualScreen;
-            var before = Native.GetForegroundWindow();
+            Hold();
             var home = Screen.FromPoint(Cursor.Position).Bounds;
-            try { screen = new SnipScreen(Native.Grab(area), area, Native.Windows(), Screen.AllScreens.Select(x => x.Bounds), home, Native.Scale(home.Location), cfg.Mode); }
-            catch (System.ComponentModel.Win32Exception) { tray.ShowBalloonTip(4000, "Snipping-Tool", "Windows would not let the screen be copied.", ToolTipIcon.Warning); return; }
+            var screen = new SnipScreen(frame, area, Native.Windows(), Screen.AllScreens.Select(x => x.Bounds), home, Native.Scale(home.Location), text ? Mode.Text : cfg.Mode);
             screen.FormClosed += async (s, e) =>
             {
-                var done = screen;
-                screen = null;
-                hotkey.Snipping = false;
-                if (cfg.Mode != done.Mode) { cfg.Mode = done.Mode; cfg.Write(); }
+                Native.Tell(Say.Cover);
+                cover.ReleaseMutex();
                 Native.Front(before);
-                if (done.Snip != null) await Keep(done.Snip, done.Where);
+                if (screen.Mode != Mode.Text && cfg.Mode != screen.Mode) { cfg.Mode = screen.Mode; cfg.Write(); }
+                if (screen.Snip != null)
+                    if (screen.Mode == Mode.Text) await Grab(screen.Snip, screen.Where); else await Keep(screen.Snip, screen.Where);
+                Let();
             };
-            hotkey.Snipping = true;
             screen.Show();
+            Native.Tell(Say.Cover, screen.Handle);
         }
 
         // -= Clipboard, folder, thumbnail =-
@@ -161,25 +156,55 @@ namespace SnippingTool
             if (!cfg.Thumbnail && note.StartsWith("COPIED")) { snip.Dispose(); return; }
             var work = Screen.FromPoint(at).WorkingArea;
             var scale = Native.Scale(at);
-            thumb?.Close();
-            var t = thumb = new Thumb(snip, note, work, scale, file == null ? (Action)null : () => Folder(file));
             var kept = false;
+            var t = Show(snip, null, note, work, scale, file == null ? (Action)null : () => Folder(cfg, file), () => { if (!kept) snip.Dispose(); });
             t.Edit += () =>
             {
                 if (kept) return;
                 kept = true;
-                var e = new Editor(snip, file, work, scale) { Icon = tray.Icon };
-                editing++;
-                e.FormClosed += (s, x) => { editing--; e.Dispose(); };
+                Hold();
+                var e = new Editor(snip, file, work, scale) { Icon = Face() };
+                e.FormClosed += (s, x) => { e.Dispose(); Let(); };
                 e.Show();
                 Native.Front(e.Handle);
                 t.Close();
             };
-            t.FormClosed += (s, e) => { if (thumb == t) thumb = null; if (!kept) snip.Dispose(); t.Dispose(); };
-            t.Show();
+            t.Grab += async () =>
+            {
+                if (kept) return;
+                kept = true;
+                Hold();
+                t.Close();
+                await Grab(snip, at);
+                Let();
+            };
         }
 
-        void Folder(string file)
+        Thumb Show(Bitmap snip, string words, string note, Rectangle work, float scale, Action folder, Action closed)
+        {
+            Hold();
+            var t = new Thumb(snip, words, note, work, scale, folder);
+            t.FormClosed += (s, e) => { closed?.Invoke(); t.Dispose(); Let(); };
+            t.Show();
+            return t;
+        }
+
+        // -= Text in the snip to the clipboard =-
+        async Task Grab(Bitmap snip, Point at)
+        {
+            string text = null, note;
+            try
+            {
+                text = await Reader.Read(snip);
+                note = text == null ? "NO TEXT READER INSTALLED" : text.Length == 0 ? "NO TEXT FOUND" : Store.Copy(text) ? "TEXT COPIED" : "CLIPBOARD IS BUSY";
+                if (text == null) text = "Add one in Windows Settings > Time & language > Language & region.";
+            }
+            catch (Exception e) { note = "COULD NOT READ THE TEXT"; text = e.Message; }
+            snip.Dispose();
+            if (cfg.Thumbnail || note != "TEXT COPIED") Show(null, text, note, Screen.FromPoint(at).WorkingArea, Native.Scale(at), null, null);
+        }
+
+        public static void Folder(Settings cfg, string file)
         {
             if (file != null && File.Exists(file)) { Process.Start("explorer.exe", "/select,\"" + file + "\""); return; }
             try { Directory.CreateDirectory(cfg.Target); Process.Start("explorer.exe", "\"" + cfg.Target + "\""); }
@@ -187,15 +212,15 @@ namespace SnippingTool
         }
 
         // --== SETTINGS ==--
-        void OpenSettings()
+        public async void OpenSettings(bool check)
         {
-            if (window != null) { Native.Front(window.Handle); return; }
+            Hold();
             var at = Screen.FromPoint(Cursor.Position);
-            window = new SettingsWindow(cfg, at.WorkingArea, Native.Scale(at.Bounds.Location), () => { cfg.Write(); hotkey.PrintScreen = cfg.PrintScreen; }, OverAdmin, ClickUpdate) { Icon = tray.Icon };
-            window.FormClosed += (s, e) => { window.Dispose(); window = null; };
-            if (found != null) Say("UPDATE TO " + found.Version);
+            window = new SettingsWindow(cfg, at.WorkingArea, Native.Scale(at.Bounds.Location), () => { cfg.Write(); Native.Tell(Say.Reload); }, OverAdmin, ClickUpdate) { Icon = Face() };
+            window.FormClosed += (s, e) => Let();
             window.Show();
             Native.Front(window.Handle);
+            if (check) await Check();
         }
 
         // -= Windows hides keys typed into admin programs from normal ones =-
@@ -204,44 +229,28 @@ namespace SnippingTool
             if (!(Startup.Admin ? (on ? Startup.MakeTask() : Startup.DropTask()) : Startup.Ask(on))) return false;
             cfg.OverAdmin = on;
             cfg.Write();
-            if (on == Startup.Admin) return true;
-            if (on) Process.Start(Application.ExecutablePath, "--again --quiet");
-            else Process.Start("explorer.exe", "\"" + Application.ExecutablePath + "\"");
-            ExitThread();
+            Native.CloseListener();
+            if (on) Process.Start(Startup.Listener, "--again --quiet");
+            else Process.Start("explorer.exe", "\"" + Startup.Listener + "\"");
             return true;
         }
 
         // --== UPDATES ==--
-        void Say(string s) { updateItem.Text = s; window?.Update(s); }
+        public static void Ready(Release r) { Native.Tell(Say.Ready, (IntPtr)((long)r.Version.Major << 24 | (long)r.Version.Minor << 16 | (long)r.Version.Build)); }
 
-        async void ClickUpdate() { if (found != null) await Install(); else await Check(false); }
+        async void ClickUpdate() { if (found != null) await Install(); else await Check(); }
 
-        // -= Install a new version while nothing is open, or say that there is one =-
-        async Task Auto()
-        {
-            await Check(true);
-            if (found == null) return;
-            if (cfg.AutoUpdate)
-            {
-                if (screen != null || thumb != null || window != null || editing > 0) { look.Interval = 5 * 60 * 1000; return; }
-                if (Startup.RunUpdateTask()) return;
-            }
-            if (told == found.Version) return;
-            told = found.Version;
-            tray.ShowBalloonTip(6000, "Snipping-Tool", "Version " + found.Version + " is ready to install.", ToolTipIcon.None);
-        }
-
-        async Task Check(bool quiet)
+        async Task Check()
         {
             if (busy) return;
             busy = true;
-            if (!quiet) Say("CHECKING");
+            window.Update("CHECKING");
             try
             {
                 found = await Updater.Check(Updater.Now);
-                Say(found != null ? "UPDATE TO " + found.Version : quiet ? "CHECK FOR UPDATE" : "UP TO DATE");
+                window.Update(found != null ? "UPDATE TO " + found.Version : "UP TO DATE");
             }
-            catch (Exception) { Say(quiet ? "CHECK FOR UPDATE" : "CHECK FAILED, TRY AGAIN"); }
+            catch (Exception) { window.Update("CHECK FAILED, TRY AGAIN"); }
             busy = false;
         }
 
@@ -249,13 +258,11 @@ namespace SnippingTool
         {
             if (busy) return;
             busy = true;
-            Say("DOWNLOADING");
-            try { if (!Startup.RunUpdateTask()) Updater.Install(await Updater.Fetch(found)); Say("INSTALLING"); }
-            catch (System.ComponentModel.Win32Exception) { Say("UPDATE TO " + found.Version); }
-            catch (Exception) { Say("UPDATE FAILED, TRY AGAIN"); }
+            window.Update("DOWNLOADING");
+            try { if (!Startup.RunUpdateTask()) Updater.Install(await Updater.Fetch(found)); window.Update("INSTALLING"); }
+            catch (System.ComponentModel.Win32Exception) { window.Update("UPDATE TO " + found.Version); }
+            catch (Exception) { window.Update("UPDATE FAILED, TRY AGAIN"); }
             busy = false;
         }
-
-        protected override void ExitThreadCore() { tray.Visible = false; tray.Dispose(); base.ExitThreadCore(); }
     }
 }

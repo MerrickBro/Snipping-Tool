@@ -42,6 +42,7 @@ Name: "{autoprograms}\Snipping-Tool"; Filename: "{app}\Snipping-Tool.exe"
 Name: "{autodesktop}\Snipping-Tool"; Filename: "{app}\Snipping-Tool.exe"; Tasks: desktopicon
 
 [InstallDelete]
+Type: files; Name: "{app}\Snipping-Tool.exe.config"
 Type: filesandordirs; Name: "{app}\update"
 
 [UninstallDelete]
@@ -49,8 +50,10 @@ Type: filesandordirs; Name: "{app}\update"
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-AppxPackage Microsoft.ScreenSketch | Remove-AppxPackage"""; StatusMsg: "Uninstalling the Windows Snipping Tool..."; Flags: runhidden runasoriginaluser; Tasks: windowsone; Check: not Updated
-Filename: "{app}\Snipping-Tool.exe"; Parameters: "--task update"; Flags: runhidden
-Filename: "{app}\Snipping-Tool.exe"; Parameters: "--quiet {code:Startup}"; Flags: nowait runasoriginaluser; Check: not Updated
+Filename: "{dotnet4064}\ngen.exe"; Parameters: "install ""{app}\Snipping-Tool-Window.exe"" /nologo /silent"; StatusMsg: "Getting it ready to open fast..."; Flags: runhidden
+Filename: "{app}\Snipping-Tool-Window.exe"; Parameters: "--task update"; Flags: runhidden
+Filename: "{app}\Snipping-Tool-Window.exe"; Parameters: "{code:Startup}"; Flags: runasoriginaluser; Check: not Updated
+Filename: "{app}\Snipping-Tool.exe"; Parameters: "--quiet"; Flags: nowait runasoriginaluser; Check: not Updated
 Filename: "{win}\explorer.exe"; Parameters: """{app}\Snipping-Tool.exe"""; Flags: nowait; Check: Updated
 
 [Code]
@@ -89,7 +92,7 @@ procedure StopOurs();
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Snipping-Tool.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Snipping-Tool.exe /IM Snipping-Tool-Window.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -112,7 +115,8 @@ begin
   if Step <> usUninstall then
     exit;
   StopOurs();
-  Exec(ExpandConstant('{app}\Snipping-Tool.exe'), '--remove', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{app}\Snipping-Tool-Window.exe'), '--remove', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{dotnet4064}\ngen.exe'), ExpandConstant('uninstall "{app}\Snipping-Tool-Window.exe" /nologo /silent'), '', SW_HIDE, ewWaitUntilTerminated, Code);
   if (GetPreviousData('windowsone', '') = '1') and not HasWindowsOne() then
     if SuppressibleMsgBox('Get the Windows Snipping Tool back from the Microsoft Store?', mbConfirmation, MB_YESNO, IDNO) = IDYES then
       ShellExec('open', 'ms-windows-store://pdp/?productid=9MZ95KL8MR0L', '', '', SW_SHOWNORMAL, ewNoWait, Code);

@@ -9,12 +9,12 @@ using System.Windows.Forms;
 
 namespace SnippingTool
 {
-    enum Mode { Rectangle, Freeform, Window, Screen, All }
+    enum Mode { Rectangle, Freeform, Window, Screen, Text, All }
 
     class SnipScreen : Form
     {
         // --== VARIABLES ==--
-        static readonly string[] Names = { "RECTANGLE", "FREEFORM", "WINDOW", "SCREEN", "ALL SCREENS" };
+        static readonly string[] Names = { "RECTANGLE", "FREEFORM", "WINDOW", "SCREEN", "TEXT", "ALL SCREENS" };
         readonly Bitmap frame, dim;
         readonly Rectangle area;
         readonly List<Rectangle> windows, screens, keys = new List<Rectangle>();
@@ -63,7 +63,7 @@ namespace SnippingTool
         // -= Mode bar at the top of the screen in use =-
         new void Layout(Rectangle home)
         {
-            var count = screens.Count > 1 ? 5 : 4;
+            var count = screens.Count > 1 ? 6 : 5;
             var x = Px(8);
             using (var g = Graphics.FromHwnd(IntPtr.Zero))
                 for (var i = 0; i <= count; i++)
@@ -134,7 +134,7 @@ namespace SnippingTool
             var k = dragging ? -1 : keys.FindIndex(r => r.Contains(p));
             if (k != hover) { hover = k; Invalidate(bar); Cursor = k >= 0 ? Cursors.Hand : Cursors.Cross; }
             var next = sel;
-            if (dragging && Mode == Mode.Rectangle) next = Rectangle.FromLTRB(Math.Min(from.X, p.X), Math.Min(from.Y, p.Y), Math.Max(from.X, p.X), Math.Max(from.Y, p.Y));
+            if (dragging && Mode != Mode.Freeform) next = Rectangle.FromLTRB(Math.Min(from.X, p.X), Math.Min(from.Y, p.Y), Math.Max(from.X, p.X), Math.Max(from.Y, p.Y));
             else if (dragging)
             {
                 path.Add(p);
