@@ -9,12 +9,12 @@ using System.Windows.Forms;
 
 namespace SnippingTool
 {
-    enum Mode { Rectangle, Freeform, Window, Screen, Text, All }
+    enum Mode { Rectangle, Freeform, Window, Screen, Text, Color, All }
 
     class SnipScreen : Form
     {
         // --== VARIABLES ==--
-        static readonly string[] Names = { "RECTANGLE", "FREEFORM", "WINDOW", "SCREEN", "TEXT", "ALL SCREENS" };
+        static readonly string[] Names = { "RECTANGLE", "FREEFORM", "WINDOW", "SCREEN", "TEXT", "COLOR", "ALL SCREENS" };
         readonly Bitmap frame, dim;
         readonly Rectangle area;
         readonly List<Rectangle> windows, screens, keys = new List<Rectangle>();
@@ -22,12 +22,14 @@ namespace SnippingTool
         readonly Font font;
         readonly float scale;
         Rectangle bar, sel;
-        Point from;
+        Point from, eye;
         bool dragging;
         int hover = -1;
         public Mode Mode;
         public Bitmap Snip { get; private set; }
         public Point Where { get; private set; }
+        public Rectangle Area { get; private set; }
+        public Color? Picked { get; private set; }
 
         public SnipScreen(Bitmap frame, Rectangle area, IEnumerable<Rectangle> windows, IEnumerable<Rectangle> screens, Rectangle home, float scale, Mode mode)
         {
@@ -63,7 +65,7 @@ namespace SnippingTool
         // -= Mode bar at the top of the screen in use =-
         new void Layout(Rectangle home)
         {
-            var count = screens.Count > 1 ? 6 : 5;
+            var count = screens.Count > 1 ? 7 : 6;
             var x = Px(8);
             using (var g = Graphics.FromHwnd(IntPtr.Zero))
                 for (var i = 0; i <= count; i++)
@@ -120,6 +122,7 @@ namespace SnippingTool
             var k = keys.FindIndex(r => r.Contains(e.Location));
             if (k >= 0) { Pick(k); return; }
             if (bar.Contains(e.Location)) return;
+            if (Mode == Mode.Color) { Picked = At(e.Location); Finish(null); return; }
             if (Mode == Mode.Window || Mode == Mode.Screen) { if (!sel.IsEmpty) Finish(Cut(sel)); return; }
             dragging = true;
             from = e.Location;
@@ -133,6 +136,7 @@ namespace SnippingTool
         {
             var k = dragging ? -1 : keys.FindIndex(r => r.Contains(p));
             if (k != hover) { hover = k; Invalidate(bar); Cursor = k >= 0 ? Cursors.Hand : Cursors.Cross; }
+            if (Mode == Mode.Color) { Invalidate(Lens(eye)); eye = p; Invalidate(Lens(eye)); return; }
             var next = sel;
             if (dragging && Mode != Mode.Freeform) next = Rectangle.FromLTRB(Math.Min(from.X, p.X), Math.Min(from.Y, p.Y), Math.Max(from.X, p.X), Math.Max(from.Y, p.Y));
             else if (dragging)
@@ -162,10 +166,11 @@ namespace SnippingTool
         void Redraw(Rectangle r) { if (!r.IsEmpty) { r.Inflate(Px(4), Px(34)); r.Width += Px(160); Invalidate(r); } }
 
         // --== RESULT ==--
-        Bitmap Cut(Rectangle r) { return frame.Clone(r, PixelFormat.Format24bppRgb); }
+        Bitmap Cut(Rectangle r) { Area = Place(r); return frame.Clone(r, PixelFormat.Format24bppRgb); }
 
         Bitmap CutPath()
         {
+            Area = Place(sel);
             var b = new Bitmap(sel.Width, sel.Height, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(b))
             using (var t = new TextureBrush(frame))
@@ -176,6 +181,8 @@ namespace SnippingTool
             }
             return b;
         }
+
+        Rectangle Place(Rectangle r) { r.Offset(area.Location); return r; }
 
         void Finish(Bitmap b)
         {
@@ -191,7 +198,7 @@ namespace SnippingTool
             var clip = Rectangle.Intersect(e.ClipRectangle, new Rectangle(Point.Empty, area.Size));
             g.CompositingMode = CompositingMode.SourceCopy;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.DrawImage(dim, clip, clip, GraphicsUnit.Pixel);
+            g.DrawImage(Mode == Mode.Color ? frame : dim, clip, clip, GraphicsUnit.Pixel);
             var part = Rectangle.Intersect(clip, sel);
             if (Mode != Mode.Freeform && !part.IsEmpty) g.DrawImage(frame, part, part, GraphicsUnit.Pixel);
             g.CompositingMode = CompositingMode.SourceOver;
@@ -208,6 +215,33 @@ namespace SnippingTool
             }
             if (!sel.IsEmpty) Size(g);
             if (!dragging && clip.IntersectsWith(bar)) Bar(g);
+            if (Mode == Mode.Color && !bar.Contains(eye)) Loupe(g);
+        }
+
+        // --== COLOR ==--
+        Color At(Point p) { return frame.GetPixel(Math.Max(0, Math.Min(frame.Width - 1, p.X)), Math.Max(0, Math.Min(frame.Height - 1, p.Y))); }
+
+        public static string Hex(Color c) { return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
+
+        // -= Beside the mouse, flipped at the edges of its screen =-
+        Rectangle Lens(Point p)
+        {
+            var home = screens.FirstOrDefault(r => r.Contains(p));
+            if (home.IsEmpty) home = new Rectangle(Point.Empty, area.Size);
+            int w = 11 * Px(12), h = w + Px(32), gap = Px(22);
+            return new Rectangle(p.X + gap + w > home.Right ? p.X - gap - w : p.X + gap, p.Y + gap + h > home.Bottom ? p.Y - gap - h : p.Y + gap, w, h);
+        }
+
+        void Loupe(Graphics g)
+        {
+            var r = Lens(eye);
+            var cell = Px(12);
+            for (var y = 0; y < 11; y++)
+                for (var x = 0; x < 11; x++)
+                    using (var b = new SolidBrush(At(new Point(eye.X + x - 5, eye.Y + y - 5)))) g.FillRectangle(b, r.X + x * cell, r.Y + y * cell, cell, cell);
+            using (var p = new Pen(Look.Back)) g.DrawRectangle(p, r.X + 5 * cell - 1, r.Y + 5 * cell - 1, cell + 1, cell + 1);
+            using (var p = new Pen(Look.High)) { g.DrawRectangle(p, r.X + 5 * cell - 2, r.Y + 5 * cell - 2, cell + 3, cell + 3); g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1); }
+            Look.Button(g, new Rectangle(r.X, r.Bottom - Px(32), r.Width, Px(32)), Hex(At(eye)), font, false, true);
         }
 
         new void Size(Graphics g)

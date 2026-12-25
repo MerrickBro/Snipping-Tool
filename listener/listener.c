@@ -18,8 +18,8 @@
 #define TICK_DELAY 3
 #define TICK_TRIM 4
 #define HOURS_3 (3 * 3600 * 1000)
-enum { GO_SNIP, GO_SETTINGS, GO_TEXT, GO_RELOAD, GO_READY, GO_NONE, GO_BUSY, GO_COVER };
-enum { DO_SNIP = 1, DO_TEXT, DO_DELAY, DO_LINE1, DO_FOLDER, DO_SETTINGS, DO_UPDATE, DO_LINE2, DO_EXIT, DO_END };
+enum { GO_SNIP, GO_SETTINGS, GO_TEXT, GO_RELOAD, GO_READY, GO_NONE, GO_BUSY, GO_COVER, GO_COLOR, GO_REPEAT };
+enum { DO_SNIP = 1, DO_TEXT, DO_COLOR, DO_REPEAT, DO_DELAY, DO_LINE1, DO_FOLDER, DO_SETTINGS, DO_UPDATE, DO_LINE2, DO_EXIT, DO_END };
 static const COLORREF INK = RGB(0xb0, 0xe0, 0xff), HIGH = RGB(0xb0, 0xff, 0xe0), BACK = RGB(0x08, 0x0e, 0x16), FRAME = RGB(0x33, 0x38, 0x3d);
 static HINSTANCE app;
 static HWND window, cover;
@@ -29,7 +29,7 @@ static UINT snipMessage, taskbarMessage;
 static NOTIFYICONDATAW tray;
 static BOOL printScreen, overAdmin;
 static BYTE held[256];
-static wchar_t update[40], labels[DO_END][48] = { L"", L"SNIP", L"GRAB TEXT", L"SNIP IN 3 SECONDS", L"", L"OPEN FOLDER", L"SETTINGS", L"CHECK FOR UPDATE", L"", L"EXIT" };
+static wchar_t update[40], labels[DO_END][48] = { L"", L"SNIP", L"GRAB TEXT", L"PICK COLOR", L"REPEAT LAST AREA", L"SNIP IN 3 SECONDS", L"", L"OPEN FOLDER", L"SETTINGS", L"CHECK FOR UPDATE", L"", L"EXIT" };
 
 // --== SETTINGS ==--
 static void Load(void)
@@ -112,14 +112,14 @@ static LRESULT CALLBACK OnKey(int code, WPARAM w, LPARAM l)
     if (held[vk]) return 1;
     if (Down(VK_CONTROL) || Down(VK_MENU)) return CallNextHookEx(hook, code, w, l);
     BOOL win = Down(VK_LWIN) || Down(VK_RWIN), shift = Down(VK_SHIFT);
-    if ((win && shift && (vk == 'S' || vk == 'T')) || (vk == VK_SNAPSHOT && printScreen && !win && !shift))
+    if ((win && shift && (vk == 'S' || vk == 'T' || vk == 'C' || vk == 'A')) || (vk == VK_SNAPSHOT && printScreen && !win && !shift))
     {
         held[vk] = 1;
         if (win) Tap();
-        PostMessageW(window, snipMessage, vk == 'T' ? GO_TEXT : GO_SNIP, 0);
+        PostMessageW(window, snipMessage, vk == 'T' ? GO_TEXT : vk == 'C' ? GO_COLOR : vk == 'A' ? GO_REPEAT : GO_SNIP, 0);
         return 1;
     }
-    if (cover && !win && (vk == VK_ESCAPE || (vk >= '1' && vk <= '6')) && IsWindow(cover))
+    if (cover && !win && (vk == VK_ESCAPE || (vk >= '1' && vk <= '7')) && IsWindow(cover))
     {
         held[vk] = 1;
         PostMessageW(cover, WM_KEYDOWN, vk, 0);
@@ -183,6 +183,8 @@ static void Menu(void)
     if (loaded) RemoveFontMemResourceEx(loaded);
     if (pick == DO_SNIP) Open(L"--snip");
     else if (pick == DO_TEXT) Open(L"--text");
+    else if (pick == DO_COLOR) Open(L"--color");
+    else if (pick == DO_REPEAT) Open(L"--repeat");
     else if (pick == DO_DELAY) SetTimer(window, TICK_DELAY, 3000, NULL);
     else if (pick == DO_FOLDER) Open(L"--folder");
     else if (pick == DO_SETTINGS) Open(L"--settings");
@@ -231,6 +233,8 @@ static void Go(WPARAM what, LPARAM l)
 {
     if (what == GO_SNIP) Open(L"--snip");
     else if (what == GO_TEXT) Open(L"--text");
+    else if (what == GO_COLOR) Open(L"--color");
+    else if (what == GO_REPEAT) Open(L"--repeat");
     else if (what == GO_SETTINGS) Open(L"--settings");
     else if (what == GO_RELOAD) Load();
     else if (what == GO_BUSY) SetTimer(window, TICK_UPDATE, 5 * 60 * 1000, NULL);

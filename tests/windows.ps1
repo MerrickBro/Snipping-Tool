@@ -79,7 +79,12 @@ $folder = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Screenshots"
 Check ("$((Get-ScheduledTask 'MerrickBro Snipping-Tool Update').Actions.Arguments)" -eq "--update") "update task is made"
 
 # --== SOMETHING TO SNIP ==--
-$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
+$null = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$env:ProgramFiles\Snipping-Tool\zxing.dll"))
+$qr = New-Object ZXing.BarcodeWriter
+$qr.Format = "QR_CODE"
+$qr.Options = New-Object ZXing.Common.EncodingOptions -Property @{ Width = 180; Height = 180; Margin = 2 }
+$qr.Write("https://github.com/MerrickBro").Save("$env:TEMP\qr.png")
+$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$q = New-Object Windows.Forms.PictureBox; `$q.Image = [Drawing.Image]::FromFile('$env:TEMP\qr.png'); `$q.SizeMode = 'AutoSize'; `$q.Location = '440,170'; `$f.Controls.Add(`$q); `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
 Check ([bool](Wait "TARGET")) "test window is up"
 Start-Sleep 1
 [T]::Click(400, 480)
@@ -170,6 +175,63 @@ Check ("$c".Trim() -eq "SECRET 1234 5678") "the thumbnail's TEXT button works, g
 [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 20, 400
 Start-Sleep 9
 Check ((Workers) -eq 0) "nothing but the listener is left running"
+
+# --== PIN ==--
+function Box($title) { (Wait $title) -split "," | ForEach-Object { [int]$_ } }
+$null = Hotkey
+[T]::Keys(0x31); [T]::Drag(@(150, 180, 550, 430), $true)
+$t = Box "SNIP COPIED"
+[T]::Click($t[0] + 153, $t[1] + $t[3] - 25)
+$p = Box "SNIP PINNED"
+Check ("$p" -eq "150 180 400 250") "PIN keeps the snip where it was, got $p"
+[T]::Drag(@(300, 300, 340, 240), $true)
+[T]::Move(345, 245)
+$p = Box "SNIP PINNED"
+Shot "pin"
+Check ("$p" -eq "190 120 400 250") "a pin can be moved, got $p"
+Check ([bool](Hotkey)) "a snip opens with a pin up"
+[T]::Keys(0x1B); $null = Wait "SNIP" $true
+
+# --== REPEAT ==--
+$n = Count
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x41)
+$c = Clip
+Check ($c -and $c.Width -eq 400 -and $c.Height -eq 250 -and (Count) -eq $n + 1) "Win+Shift+A takes the last area again, got $($c.Width) x $($c.Height)"
+[T]::Click(576, 134)
+Check (-not (Wait "SNIP PINNED" $true)) "X closes the pin"
+
+# --== COLOR ==--
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x43)
+Check ([bool](Wait "SNIP")) "Win+Shift+C opens the color picker"
+Start-Sleep -Milliseconds 300
+[T]::Move(250, 226)
+Shot "color"
+[T]::Move(400, 400); [T]::Click(400, 400)
+$c = Text
+Shot "color-copied"
+Check ("$c" -eq "#2060A0") "the color is copied, got '$c'"
+
+# --== QR CODE ==--
+$null = Hotkey
+[T]::Keys(0x31); [T]::Drag(@(550, 305, 755, 520), $true)
+$t = Box "SNIP COPIED"
+Start-Sleep 1
+Shot "qr"
+[Windows.Forms.Clipboard]::Clear()
+[T]::Click($t[0] + 313, $t[1] + $t[3] - 25)
+$c = Text
+Shot "qr-copied"
+Check ("$c" -eq "https://github.com/MerrickBro") "the QR button copies the link, got '$c'"
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x54); $null = Wait "SNIP"; Start-Sleep -Milliseconds 300
+[T]::Drag(@(550, 305, 755, 520), $true)
+$c = Text
+Check ("$c" -eq "https://github.com/MerrickBro") "text mode reads a QR code, got '$c'"
+[Windows.Forms.Cursor]::Position = New-Object Drawing.Point 20, 400
+Start-Sleep 9
+Check ((Workers) -eq 0) "nothing is left running after the new features"
 
 # --== WINDOW ==--
 $null = Hotkey
