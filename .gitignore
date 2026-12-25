@@ -1,0 +1,7 @@
+bin/
+obj/
+pkg/
+out/
+shots/
+*.exe
+old/
