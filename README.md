@@ -35,7 +35,7 @@ Right-click the tray icon. While a program running as admin is in front, Windows
 
 ## Updates
 
-The app looks for a new [release](https://github.com/MerrickBro/Snipping-Tool/releases) every few hours. UPDATE in the tray menu or settings installs it.
+The app looks for a new [release](https://github.com/MerrickBro/Snipping-Tool/releases) every 3 hours and installs it while nothing is open. With UPDATE AUTOMATICALLY off it only tells you, and UPDATE in the tray menu or settings installs it.
 
 ## Build
 

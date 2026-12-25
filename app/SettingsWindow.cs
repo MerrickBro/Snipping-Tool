@@ -40,6 +40,7 @@ namespace SnippingTool
                 using (var d = new FolderBrowserDialog { SelectedPath = cfg.Target })
                     if (d.ShowDialog(this) == DialogResult.OK) { cfg.Folder = d.SelectedPath; rows[at] = new KeyValuePair<string, int>(cfg.Target, rows[at].Value); changed(); Invalidate(); }
             }, true));
+            Toggle("UPDATE AUTOMATICALLY", () => cfg.AutoUpdate, v => { cfg.AutoUpdate = v; changed(); });
             Row("VERSION " + Updater.Now);
             update = Put(new Key("CHECK FOR UPDATE", scale, (s, e) => updateClick(), true));
             ClientSize = new Size(Px(560), y + Px(8));

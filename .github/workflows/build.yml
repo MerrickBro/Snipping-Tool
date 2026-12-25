@@ -45,6 +45,7 @@ jobs:
 
       - name: Install, snip, edit and update test
         shell: powershell
+        timeout-minutes: 8
         run: ./tests/windows.ps1 -Installer "Snipping-Tool Installer.exe"
 
       - name: Screenshots to the shots branch

@@ -15,7 +15,8 @@ namespace SnippingTool
         [STAThread]
         static int Main(string[] args)
         {
-            if (args.Length == 2 && args[0] == "--task") return (args[1] == "on" ? Startup.MakeTask() : Startup.DropTask()) ? 0 : 1;
+            if (args.Length == 2 && args[0] == "--task") return (args[1] == "on" ? Startup.MakeTask() : args[1] == "update" ? Startup.MakeUpdateTask() : Startup.DropTask()) ? 0 : 1;
+            if (args.Contains("--update")) return UpdateNow();
             if (args.Length == 2 && args[0] == "--update-test") return UpdateTest(args[1]);
             if (args.Contains("--remove")) return Remove();
             if (args.Contains("--startup-on")) Startup.On = true;
@@ -41,8 +42,20 @@ namespace SnippingTool
         {
             Startup.On = false;
             if (Settings.Read().OverAdmin) Startup.DropTask();
+            Startup.DropUpdateTask();
             try { Directory.Delete(Settings.Dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             return 0;
+        }
+
+        // -= Run by the update task, which has the rights to install =-
+        static int UpdateNow()
+        {
+            try
+            {
+                Task.Run(async () => { var r = await Updater.Check(Updater.Now); if (r != null) Updater.Install(await Updater.Fetch(r), true); }).Wait();
+                return 0;
+            }
+            catch (AggregateException) { return 1; }
         }
 
         // -= Fetch the latest release as if this one were older =-
@@ -74,6 +87,7 @@ namespace SnippingTool
         Release found;
         Version told;
         bool busy;
+        int editing;
 
         class Listener : Form
         {
@@ -108,7 +122,7 @@ namespace SnippingTool
             tray.BalloonTipClicked += (s, e) => OpenSettings();
             tray.Visible = true;
 
-            look.Tick += async (s, e) => { look.Interval = 3 * 3600 * 1000; await Check(true); };
+            look.Tick += async (s, e) => { look.Interval = 3 * 3600 * 1000; await Auto(); };
             look.Start();
         }
 
@@ -155,7 +169,8 @@ namespace SnippingTool
                 if (kept) return;
                 kept = true;
                 var e = new Editor(snip, file, work, scale) { Icon = tray.Icon };
-                e.FormClosed += (s, x) => e.Dispose();
+                editing++;
+                e.FormClosed += (s, x) => { editing--; e.Dispose(); };
                 e.Show();
                 Native.Front(e.Handle);
                 t.Close();
@@ -201,6 +216,21 @@ namespace SnippingTool
 
         async void ClickUpdate() { if (found != null) await Install(); else await Check(false); }
 
+        // -= Install a new version while nothing is open, or say that there is one =-
+        async Task Auto()
+        {
+            await Check(true);
+            if (found == null) return;
+            if (cfg.AutoUpdate)
+            {
+                if (screen != null || thumb != null || window != null || editing > 0) { look.Interval = 5 * 60 * 1000; return; }
+                if (Startup.RunUpdateTask()) return;
+            }
+            if (told == found.Version) return;
+            told = found.Version;
+            tray.ShowBalloonTip(6000, "Snipping-Tool", "Version " + found.Version + " is ready to install.", ToolTipIcon.None);
+        }
+
         async Task Check(bool quiet)
         {
             if (busy) return;
@@ -210,11 +240,6 @@ namespace SnippingTool
             {
                 found = await Updater.Check(Updater.Now);
                 Say(found != null ? "UPDATE TO " + found.Version : quiet ? "CHECK FOR UPDATE" : "UP TO DATE");
-                if (found != null && quiet && told != found.Version)
-                {
-                    told = found.Version;
-                    tray.ShowBalloonTip(6000, "Snipping-Tool", "Version " + found.Version + " is ready to install.", ToolTipIcon.None);
-                }
             }
             catch (Exception) { Say(quiet ? "CHECK FOR UPDATE" : "CHECK FAILED, TRY AGAIN"); }
             busy = false;
@@ -225,7 +250,7 @@ namespace SnippingTool
             if (busy) return;
             busy = true;
             Say("DOWNLOADING");
-            try { Updater.Install(await Updater.Fetch(found)); Say("INSTALLING"); }
+            try { if (!Startup.RunUpdateTask()) Updater.Install(await Updater.Fetch(found)); Say("INSTALLING"); }
             catch (System.ComponentModel.Win32Exception) { Say("UPDATE TO " + found.Version); }
             catch (Exception) { Say("UPDATE FAILED, TRY AGAIN"); }
             busy = false;

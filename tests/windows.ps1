@@ -40,6 +40,7 @@ public static class T {
   public static void Shot(string png) { var b = Screen.PrimaryScreen.Bounds; using (var m = new Bitmap(b.Width, b.Height)) { using (var g = Graphics.FromImage(m)) g.CopyFromScreen(0, 0, 0, 0, b.Size); m.Save(png); } }
 }
 "@
+function Run($exe, $list) { $p = Start-Process $exe -ArgumentList $list -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000)) { Write-Host "TIMEOUT $exe"; $p.Kill() }; $p }
 function Wait($title, $gone) { foreach ($i in 1..50) { $r = [T]::Find($title); if ([bool]$r -ne [bool]$gone) { return $r }; Start-Sleep -Milliseconds 100 }; $r }
 function Shot($name) { Start-Sleep -Milliseconds 400; [T]::Shot("$shots\$name.png") }
 function Hotkey { [T]::Keys(0x5B, 0x10, 0x53); $r = Wait "SNIP"; Start-Sleep -Milliseconds 300; $r }
@@ -59,7 +60,7 @@ Get-Process | Where-Object { $_.ProcessName -like "Snipping-Tool Installer*" } |
 Start-Sleep 1
 
 # --== INSTALL ==--
-$p = Start-Process $setup -ArgumentList ($quiet + "/LOG=$shots\install.log", "/TASKS=`"autostart,windowsone`"") -Wait -PassThru
+$p = Run $setup (($quiet + "/LOG=$shots\install.log", "/TASKS=`"autostart,windowsone`""))
 Check ($p.ExitCode -eq 0 -and (Test-Path $app)) "installs"
 Check ((Get-Content "$shots\install.log" -Raw) -match "ScreenSketch") "the installer runs the Windows Snipping Tool removal"
 if ($real) { Check (-not (Get-AppxPackage Microsoft.ScreenSketch)) "the Windows Snipping Tool is gone" } else { Remove-Item "$packages\Microsoft.ScreenSketch_test" -Recurse }
@@ -67,6 +68,8 @@ Start-Sleep 3
 Check ((Ours).Count -eq 1) "runs after install"
 Check ("$((Get-ItemProperty $run).'Snipping-Tool')" -eq "`"$app`" --quiet") "starts with Windows"
 $folder = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Screenshots"
+
+Check ("$((Get-ScheduledTask 'MerrickBro Snipping-Tool Update').Actions.Arguments)" -eq "--update") "update task is made"
 
 # --== SOMETHING TO SNIP ==--
 $job = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$f.TopMost = `$true; [Windows.Forms.Application]::Run(`$f)"
@@ -172,7 +175,7 @@ $m = Ours | Select-Object -First 1
 Write-Host "MEMORY $([int]($m.PrivateMemorySize64 / 1MB)) MB private, $([int]($m.WorkingSet64 / 1MB)) MB working set"
 
 # --== ADMIN TASK ==--
-$p = Start-Process $app -ArgumentList "--task on" -Wait -PassThru
+$p = Run $app ("--task on")
 $xml = (schtasks /Query /TN "MerrickBro Snipping-Tool" /XML) -join "`n"
 Check ($p.ExitCode -eq 0 -and $xml -match "HighestAvailable" -and $xml -match "PT0S") "admin task is made"
 Ours | Stop-Process -Force; Start-Sleep 1
@@ -181,28 +184,29 @@ Start-Sleep 4
 Check ((Ours).Count -eq 1) "admin task starts the app"
 Check ([bool](Hotkey)) "the shortcut works from the admin copy"
 [T]::Keys(0x1B)
-$p = Start-Process $app -ArgumentList "--task off" -Wait -PassThru
+$p = Run $app ("--task off")
 Check ($p.ExitCode -eq 0 -and -not (Get-ScheduledTask "MerrickBro Snipping-Tool" -ErrorAction SilentlyContinue)) "admin task is removed"
 
 # --== UPDATE ==--
 Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).FileVersion -eq $env:VERSION) "app version is $env:VERSION"
 $first = try { [bool](Invoke-RestMethod "https://api.github.com/repos/MerrickBro/Snipping-Tool/releases/latest" -Headers @{ "User-Agent" = "Snipping-Tool" }) } catch { if ($_.Exception.Response.StatusCode.value__ -ne 404) { throw }; $false }
 if ($first) {
-  $p = Start-Process $app -ArgumentList "--update-test", "`"$shots\update.txt`"" -Wait -PassThru
+  $p = Run $app ("--update-test", "`"$shots\update.txt`"")
   $t = Get-Content "$shots\update.txt" -Raw
   Check ($p.ExitCode -eq 0 -and $t -match "got=\d+\.\d+\.\d+ .+Installer\.exe") "downloads and verifies the latest release: $t"
 } else { Write-Host "SKIP update download, there is no release yet" }
 Remove-ItemProperty $run "Snipping-Tool"
 $old = (Ours)[0].Id
-$p = Start-Process $setup -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATED=1" -Wait -PassThru
+$p = Run $setup ("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATED=1")
 Start-Sleep 3
 Check ((Ours).Count -eq 1 -and (Ours)[0].Id -ne $old) "update restarts the app"
 Check (-not (Get-ItemProperty $run).'Snipping-Tool') "update leaves the start setting alone"
 
 # --== UNINSTALL ==--
-$p = Start-Process "$env:ProgramFiles\Snipping-Tool\unins000.exe" -ArgumentList $quiet -Wait -PassThru
+$p = Run "$env:ProgramFiles\Snipping-Tool\unins000.exe" ($quiet)
 Start-Sleep 3
 Check (-not (Test-Path $app) -and -not (Ours)) "uninstalls"
+Check (-not (Get-ScheduledTask "MerrickBro Snipping-Tool*" -ErrorAction SilentlyContinue)) "tasks are removed"
 Check (-not (Test-Path "$env:LOCALAPPDATA\MerrickBro\Snipping-Tool")) "settings are removed"
 Check ([bool](Newest)) "snips are kept"
 Stop-Process -Id $job.Id -Force -ErrorAction SilentlyContinue

@@ -49,7 +49,9 @@ Type: filesandordirs; Name: "{app}\update"
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-AppxPackage Microsoft.ScreenSketch | Remove-AppxPackage"""; StatusMsg: "Uninstalling the Windows Snipping Tool..."; Flags: runhidden runasoriginaluser; Tasks: windowsone; Check: not Updated
-Filename: "{app}\Snipping-Tool.exe"; Parameters: "--quiet {code:Startup}"; Flags: nowait runasoriginaluser
+Filename: "{app}\Snipping-Tool.exe"; Parameters: "--task update"; Flags: runhidden
+Filename: "{app}\Snipping-Tool.exe"; Parameters: "--quiet {code:Startup}"; Flags: nowait runasoriginaluser; Check: not Updated
+Filename: "{win}\explorer.exe"; Parameters: """{app}\Snipping-Tool.exe"""; Flags: nowait; Check: Updated
 
 [Code]
 const
@@ -61,15 +63,13 @@ begin
   Result := ExpandConstant('{param:updated|0}') = '1';
 end;
 
-// -= An update leaves the start setting alone =-
+// -= The first install sets whether it starts with Windows =-
 function Startup(Param: String): String;
 begin
-  Result := '';
-  if not Updated() then
-    if WizardIsTaskSelected('autostart') then
-      Result := '--startup-on'
-    else
-      Result := '--startup-off';
+  if WizardIsTaskSelected('autostart') then
+    Result := '--startup-on'
+  else
+    Result := '--startup-off';
 end;
 
 function HasWindowsOne(): Boolean;

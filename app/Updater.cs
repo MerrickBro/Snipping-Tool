@@ -54,9 +54,9 @@ namespace SnippingTool
         }
 
         // -= The installer closes this copy and starts the new one =-
-        public static void Install(string exe)
+        public static void Install(string exe, bool hidden = false)
         {
-            Process.Start(new ProcessStartInfo(exe, "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATED=1") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(exe, (hidden ? "/VERYSILENT" : "/SILENT") + " /SUPPRESSMSGBOXES /NORESTART /UPDATED=1") { UseShellExecute = true });
         }
     }
 }

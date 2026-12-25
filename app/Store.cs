@@ -11,7 +11,7 @@ namespace SnippingTool
 {
     class Settings
     {
-        public bool Save = true, Thumbnail = true, PrintScreen, OverAdmin;
+        public bool Save = true, Thumbnail = true, AutoUpdate = true, PrintScreen, OverAdmin;
         public string Folder;
         public Mode Mode;
 
