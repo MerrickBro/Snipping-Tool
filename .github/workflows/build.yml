@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,6 +33,8 @@ jobs:
         run: |
           dotnet build app/Snipping-Tool.csproj -c Release -o out -p:FileVersion=$env:VERSION -p:InformationalVersion=$env:VERSION
           if ($LASTEXITCODE) { throw "build failed" }
+          dotnet build app/Snipping-Tool.csproj -c Release -o old -p:FileVersion=0.0.1
+          if ($LASTEXITCODE) { throw "build failed" }
           New-Item -ItemType Directory -Force pkg | Out-Null
           Copy-Item out/Snipping-Tool.exe, out/Snipping-Tool.exe.config, THIRD-PARTY.txt pkg/
 
@@ -49,7 +52,7 @@ jobs:
         run: ./tests/windows.ps1 -Installer "Snipping-Tool Installer.exe"
 
       - name: Screenshots to the shots branch
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name != 'push'
         shell: bash
         run: |
           [ -d shots ] || exit 0
@@ -66,7 +69,7 @@ jobs:
             shots
 
       - name: Release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}

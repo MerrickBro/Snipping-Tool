@@ -72,7 +72,7 @@ $folder = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Screenshots"
 Check ("$((Get-ScheduledTask 'MerrickBro Snipping-Tool Update').Actions.Arguments)" -eq "--update") "update task is made"
 
 # --== SOMETHING TO SNIP ==--
-$job = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$f.TopMost = `$true; [Windows.Forms.Application]::Run(`$f)"
+$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$f.TopMost = `$true; [Windows.Forms.Application]::Run(`$f)"
 Check ([bool](Wait "TARGET")) "test window is up"
 Start-Sleep 1
 [T]::Click(400, 480)
@@ -109,7 +109,7 @@ $x = $e[0] + $e[2] / 2; $y = $e[1] + $e[3] / 2 + 40
 [T]::Keys(0x48); [T]::Drag(@(($x - 60), ($y - 40), ($x + 60), ($y - 40)), $true)
 [T]::Keys(0x41); [T]::Drag(@(($x - 180), ($y + 60), ($x - 80), ($y + 20)), $true)
 [T]::Keys(0x42); [T]::Drag(@(($x - 50), ($y), ($x + 40), ($y + 60)), $true)
-[T]::Keys(0x54); [T]::Click($x + 70, $y + 20); [T]::Keys(0x48); [T]::Keys(0x49)
+[T]::Keys(0x54); [T]::Click($x + 70, $y + 20); [T]::Keys(0x48); [T]::Keys(0x49); [T]::Keys(0x1B)
 [T]::Keys(0x55); [T]::Drag(@(($x + 80), ($y - 100), ($x + 190), ($y - 10)), $true)
 Shot "editor"
 $old = (Get-FileHash $file.FullName).Hash
@@ -194,6 +194,14 @@ if ($first) {
   $p = Run $app ("--update-test", "`"$shots\update.txt`"")
   $t = Get-Content "$shots\update.txt" -Raw
   Check ($p.ExitCode -eq 0 -and $t -match "got=\d+\.\d+\.\d+ .+Installer\.exe") "downloads and verifies the latest release: $t"
+  $want = ($t -split "[= ]")[3]
+  Ours | Stop-Process -Force; Start-Sleep 1
+  Copy-Item (Join-Path (Split-Path $PSScriptRoot) "old\Snipping-Tool.exe") $app -Force
+  Start-Process $app -ArgumentList "--quiet"
+  foreach ($i in 1..90) { Start-Sleep 1; $v = try { [Diagnostics.FileVersionInfo]::GetVersionInfo($app).FileVersion } catch { "" }; if ($v -eq $want -and (Ours)) { break } }
+  Check ($v -eq $want -and (Ours).Count -eq 1) "version 0.0.1 updates itself to $want, got $v"
+  $null = Run $setup $quiet
+  Start-Sleep 3
 } else { Write-Host "SKIP update download, there is no release yet" }
 Remove-ItemProperty $run "Snipping-Tool"
 $old = (Ours)[0].Id

@@ -4,3 +4,4 @@ pkg/
 out/
 shots/
 *.exe
+old/

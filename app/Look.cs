@@ -33,12 +33,12 @@ namespace SnippingTool
         public static Font Font(float px) { return new Font(fonts.Families[0], px, FontStyle.Regular, GraphicsUnit.Pixel); }
 
         // -= One flat button =-
-        public static void Button(Graphics g, Rectangle r, string text, Font f, bool on, bool hover)
+        public static void Button(Graphics g, Rectangle r, string text, Font f, bool on, bool hover, bool off = false)
         {
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
             using (var b = new SolidBrush(on ? High : hover ? Frame : Panel)) g.FillRectangle(b, r);
             using (var p = new Pen(on || hover ? High : Frame)) g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
-            using (var b = new SolidBrush(on ? Back : hover ? High : Ink)) g.DrawString(text, f, b, r, Middle);
+            using (var b = new SolidBrush(off ? Frame : on ? Back : hover ? High : Ink)) g.DrawString(text, f, b, r, Middle);
         }
     }
 
@@ -71,7 +71,8 @@ namespace SnippingTool
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) OnClick(e); base.OnKeyDown(e); }
-        protected override void OnPaint(PaintEventArgs e) { Look.Button(e.Graphics, ClientRectangle, Text, Font, On, hover || Focused); }
+        protected override void OnPaint(PaintEventArgs e) { Look.Button(e.Graphics, ClientRectangle, Text, Font, On, Enabled && (hover || Focused), !Enabled); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
     }
 
     // --== TRAY MENU ==--

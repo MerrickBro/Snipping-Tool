@@ -326,7 +326,7 @@ namespace SnippingTool
             else if (k == (Keys.Control | Keys.C)) Copy();
             else if (k == (Keys.Control | Keys.S)) Save();
             else if (k == (Keys.Control | Keys.Shift | Keys.S)) SaveAs();
-            else if (k == Keys.Escape) { if (live != null) { live = null; drawing = false; Marks(); } else Close(); }
+            else if (k == Keys.Escape) { if (live?.Tool == Tool.Text) Commit(); else if (live != null) { live = null; drawing = false; Marks(); } else Close(); }
             else if (live == null && Array.IndexOf(ToolKeys, k) >= 0) Use((Tool)Array.IndexOf(ToolKeys, k));
             else return base.ProcessCmdKey(ref m, k);
             return true;
