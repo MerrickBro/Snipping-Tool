@@ -13,20 +13,23 @@ namespace SnippingTool
         readonly Bitmap small;
         readonly Rectangle pic;
         readonly Font font;
-        readonly string note, words;
+        readonly string words;
+        readonly Color? color;
+        string note;
+        int next;
         readonly float scale;
         readonly Timer clock = new Timer { Interval = 50 };
         int left = 120;
-        public event Action Edit, Grab;
+        public string Note { set { note = value; left = 120; Opacity = 1; Invalidate(); } }
 
-        public Thumb(Bitmap snip, string words, string note, Rectangle work, float scale, Action folder)
+        public Thumb(Bitmap snip, string words, Color? color, string note, Rectangle work, float scale)
         {
             this.note = note;
             this.words = words;
+            this.color = color;
             this.scale = scale;
-            int Px(float v) => (int)Math.Round(v * scale);
             font = Look.Font(16 * scale);
-            var size = new Size(Px(320), Px(230));
+            var size = new Size(Px(350), Px(230));
             var room = new Rectangle(Px(10), Px(36), size.Width - Px(20), size.Height - Px(84));
             pic = room;
             if (snip != null)
@@ -48,15 +51,19 @@ namespace SnippingTool
             BackColor = Look.Back;
             Cursor = Cursors.Hand;
             Bounds = new Rectangle(work.Right - size.Width - Px(16), work.Bottom - size.Height - Px(16), size.Width, size.Height);
-
-            var x = Px(10);
-            void Add(string t, Action a) { var k = new Key(t, scale, (s, e) => a()) { Location = new Point(x, size.Height - Px(40)) }; Controls.Add(k); x += k.Width + Px(6); }
-            if (snip != null) { Add("EDIT", () => Edit?.Invoke()); Add("TEXT", () => Grab?.Invoke()); }
-            if (folder != null) Add("FOLDER", folder);
-            Add("CLOSE", Close);
-            Click += (s, e) => { if (snip != null) Edit?.Invoke(); else Close(); };
+            next = Px(10);
             clock.Tick += Tick;
             clock.Start();
+        }
+
+        int Px(float v) { return (int)Math.Round(v * scale); }
+
+        public void Add(string text, Action act, bool lit = false)
+        {
+            var k = new Key(text, scale, (s, e) => act()) { Location = new Point(next, Height - Px(40)), On = lit };
+            Controls.Add(k);
+            next += k.Width + Px(6);
+            left = Math.Max(left, 120);
         }
 
         // -= Six seconds, then fade; the mouse on it holds it =-
@@ -76,6 +83,12 @@ namespace SnippingTool
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             using (var p = new Pen(Look.High)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
             using (var b = new SolidBrush(Look.High)) g.DrawString(note, font, b, new RectangleF(10 * scale, 6 * scale, Width - 20 * scale, 26 * scale), Look.Left);
+            if (color != null)
+            {
+                using (var b = new SolidBrush(color.Value)) g.FillRectangle(b, pic);
+                using (var p = new Pen(Look.Frame)) g.DrawRectangle(p, pic.X, pic.Y, pic.Width - 1, pic.Height - 1);
+                return;
+            }
             if (small == null)
             {
                 using (var b = new SolidBrush(Look.Ink)) using (var f = new Font("Segoe UI", 14 * scale, GraphicsUnit.Pixel)) using (var how = new StringFormat { Trimming = StringTrimming.EllipsisCharacter }) g.DrawString(words, f, b, pic, how);

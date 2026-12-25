@@ -51,6 +51,31 @@ namespace SnippingTool
         }
     }
 
+    // --== LAST AREA ==--
+    static class Last
+    {
+        static readonly string Where = Path.Combine(Settings.Dir, "last.txt");
+
+        public static void Write(Rectangle r, bool text)
+        {
+            try { Directory.CreateDirectory(Settings.Dir); File.WriteAllText(Where, r.X + "," + r.Y + "," + r.Width + "," + r.Height + "," + (text ? 1 : 0)); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
+        public static Rectangle Read(out bool text)
+        {
+            text = false;
+            try
+            {
+                var n = Array.ConvertAll(File.ReadAllText(Where).Split(','), int.Parse);
+                if (n.Length != 5) return Rectangle.Empty;
+                text = n[4] == 1;
+                return new Rectangle(n[0], n[1], n[2], n[3]);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is OverflowException) { return Rectangle.Empty; }
+        }
+    }
+
     static class Store
     {
         public static byte[] Png(Bitmap b) { using (var m = new MemoryStream()) { b.Save(m, ImageFormat.Png); return m.ToArray(); } }
