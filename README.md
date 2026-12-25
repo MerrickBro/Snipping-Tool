@@ -1,6 +1,6 @@
 # Snipping-Tool
 
-My own snipping tool to replace Windows'. Win + Shift + S opens it.
+My own snipping tool to replace Windows'. Win + Shift + S opens it, Win + Shift + T copies the text out of a snip.
 
 ## Install
 
@@ -14,10 +14,11 @@ Run `Snipping-Tool Installer.exe` from the [latest release](https://github.com/M
 | 2 | Freeform |
 | 3 | Window |
 | 4 | Screen |
-| 5 | All screens |
+| 5 | Text |
+| 6 | All screens |
 | Esc, right click | Cancel |
 
-Snips go to the clipboard and the Windows Screenshots folder. Click the thumbnail to edit.
+Snips go to the clipboard and the Windows Screenshots folder. Click the thumbnail to edit, or TEXT on it to copy the text. Text is read on the PC by the reader built into Windows.
 
 ## Editor
 
@@ -40,5 +41,8 @@ The app looks for a new [release](https://github.com/MerrickBro/Snipping-Tool/re
 ## Build
 
     dotnet build app/Snipping-Tool.csproj -c Release -o out
+    listener\build.cmd 1.1.0 out
+
+The second line needs the Visual Studio C++ tools.
 
 The workflow builds the installer, tests it on Windows and publishes a release from `main`.

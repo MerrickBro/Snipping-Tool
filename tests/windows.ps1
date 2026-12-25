@@ -4,6 +4,7 @@ $ErrorActionPreference = "Stop"
 # --== VARIABLES ==--
 $shots = Join-Path (Split-Path $PSScriptRoot) "shots"
 $app = "$env:ProgramFiles\Snipping-Tool\Snipping-Tool.exe"
+$worker = "$env:ProgramFiles\Snipping-Tool\Snipping-Tool-Window.exe"
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $packages = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
 $setup = (Resolve-Path $Installer).Path
@@ -28,6 +29,10 @@ public static class T {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string n);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static void TrayMenu() { PostMessage(FindWindow("Snipping-Tool.Listener", null), 0x8001, IntPtr.Zero, (IntPtr)0x205); }
+  public static int Time() { var c = System.Diagnostics.Stopwatch.StartNew(); keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(0x10, 0, 0, UIntPtr.Zero); keybd_event(0x53, 0, 0, UIntPtr.Zero); while (FindWindow(null, "SNIP") == IntPtr.Zero || !IsWindowVisible(FindWindow(null, "SNIP"))) { if (c.ElapsedMilliseconds > 8000) break; Thread.Sleep(2); } var ms = (int)c.ElapsedMilliseconds; keybd_event(0x53, 0, 2, UIntPtr.Zero); keybd_event(0x10, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero); return ms; }
   static T() { SetProcessDPIAware(); }
   public static void Keys(params int[] k) { foreach (var v in k) { keybd_event((byte)v, 0, 0, UIntPtr.Zero); Thread.Sleep(30); } for (int i = k.Length - 1; i >= 0; i--) { keybd_event((byte)k[i], 0, 2, UIntPtr.Zero); Thread.Sleep(30); } }
   public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(25); }
@@ -47,6 +52,8 @@ function Hotkey { [T]::Keys(0x5B, 0x10, 0x53); $r = Wait "SNIP"; Start-Sleep -Mi
 function Newest { Get-ChildItem $folder -Filter "Snip *.png" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime, Name | Select-Object -Last 1 }
 function Count { @(Get-ChildItem $folder -Filter "Snip *.png" -ErrorAction SilentlyContinue).Count }
 function Clip { foreach ($i in 1..20) { $c = [Windows.Forms.Clipboard]::GetImage(); if ($c) { return $c }; Start-Sleep -Milliseconds 150 } }
+function Text { foreach ($i in 1..40) { $c = [Windows.Forms.Clipboard]::GetText(); if ($c) { return $c }; Start-Sleep -Milliseconds 150 } }
+function Workers { @(Get-Process Snipping-Tool-Window -ErrorAction SilentlyContinue).Count }
 function Ours { @(Get-Process Snipping-Tool -ErrorAction SilentlyContinue) }
 $real = [bool](Get-AppxPackage Microsoft.ScreenSketch)
 Write-Host "WINDOWS SNIPPING TOOL ON THIS RUNNER: $real, $([Environment]::OSVersion.Version)"
@@ -76,6 +83,14 @@ $job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile
 Check ([bool](Wait "TARGET")) "test window is up"
 Start-Sleep 1
 [T]::Click(400, 480)
+
+# --== IDLE MEMORY AND OPENING SPEED ==--
+Start-Sleep 14
+$m = (Ours)[0]
+$mb = [Math]::Round($m.PrivateMemorySize64 / 1MB, 1)
+Check ($mb -lt 5 -and (Workers) -eq 0) "idle memory is $mb MB private, $([Math]::Round($m.WorkingSet64 / 1MB, 1)) MB working set, $(Workers) windows program running"
+$ms = foreach ($i in 1..5) { [T]::Time(); Start-Sleep -Milliseconds 500; [T]::Keys(0x1B); $null = Wait "SNIP" $true; Start-Sleep -Milliseconds 700 }
+Check (($ms | Sort-Object)[2] -lt 1500) "snip screen opens in $($ms -join ', ') ms"
 
 # --== RECTANGLE ==--
 Check ([bool](Hotkey)) "Win+Shift+S opens the snip screen"
@@ -128,6 +143,33 @@ Check ($c.Width -eq 400) "undo brings the crop back"
 [T]::Keys(0x1B)
 Check (-not (Wait " - Snipping-Tool" $true)) "Esc closes the editor"
 
+# --== TEXT ==--
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+$langs = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages.Count
+Write-Host "TEXT READER LANGUAGES: $langs"
+if (-not $langs) { Get-WindowsCapability -Online -Name "Language.OCR*en-US*" | Add-WindowsCapability -Online | Out-Null }
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x54)
+Check ([bool](Wait "SNIP")) "Win+Shift+T opens the snip screen"
+Start-Sleep -Milliseconds 300
+[T]::Drag(@(135, 180, 650, 300), $false)
+Shot "text-mode"
+[T]::Up()
+$c = Text
+Shot "text-copied"
+Check ("$c".Trim() -eq "SECRET 1234 5678") "text goes to the clipboard, got '$c'"
+$null = Hotkey
+[T]::Keys(0x31); [T]::Drag(@(135, 180, 650, 300), $true)
+$t = (Wait "SNIP COPIED") -split "," | ForEach-Object { [int]$_ }
+Start-Sleep 1
+[Windows.Forms.Clipboard]::Clear()
+[T]::Click($t[0] + 97, $t[1] + $t[3] - 25)
+$c = Text
+Check ("$c".Trim() -eq "SECRET 1234 5678") "the thumbnail's TEXT button works, got '$c'"
+Start-Sleep 9
+Check ((Workers) -eq 0) "nothing but the listener is left running"
+
 # --== WINDOW ==--
 $null = Hotkey
 [T]::Keys(0x33); [T]::Move(400, 400)
@@ -168,14 +210,32 @@ Start-Sleep 1
 Start-Process $app -ArgumentList "--settings"
 Check ([bool](Wait "Snipping-Tool")) "settings open"
 Shot "settings"
+$t = [T]::Find("Snipping-Tool") -split "," | ForEach-Object { [int]$_ }
+$x = $t[0] + $t[2] - 50; $y = $t[1] + 62
+[T]::Click($x, $y + 42); Start-Sleep 1
+[T]::Keys(0x2C)
+Check ([bool](Wait "SNIP")) "Print Screen opens a snip once it is on"
+[T]::Keys(0x1B); $null = Wait "SNIP" $true; Start-Sleep 1
+$old = (Ours)[0].Id
+[T]::Click($x, $y + 84); Start-Sleep 7
+Shot "settings-on"
+Check ((Ours).Count -eq 1 -and (Ours)[0].Id -ne $old -and (Get-ScheduledTask "MerrickBro Snipping-Tool" -ErrorAction SilentlyContinue)) "WORK OVER ADMIN PROGRAMS restarts the listener with its task"
+Check ([bool](Hotkey)) "the shortcut works after that"
+[T]::Keys(0x1B); $null = Wait "SNIP" $true; Start-Sleep 1
+[T]::Click($x, $y + 84); Start-Sleep 7
+Check ((Ours).Count -eq 1 -and -not (Get-ScheduledTask "MerrickBro Snipping-Tool" -ErrorAction SilentlyContinue)) "and off again"
+[T]::Click($x, $y + 126); Start-Sleep 1; [T]::Click($x, $y + 126); [T]::Keys(0x1B)
+
+# --== TRAY MENU ==--
+[T]::Move(500, 300)
+[T]::TrayMenu()
+Start-Sleep 1
+[T]::Move(530, 345)
+Shot "menu"
 [T]::Keys(0x1B)
 
-# --== MEMORY ==--
-$m = Ours | Select-Object -First 1
-Write-Host "MEMORY $([int]($m.PrivateMemorySize64 / 1MB)) MB private, $([int]($m.WorkingSet64 / 1MB)) MB working set"
-
 # --== ADMIN TASK ==--
-$p = Run $app ("--task on")
+$p = Run $worker ("--task on")
 $xml = (schtasks /Query /TN "MerrickBro Snipping-Tool" /XML) -join "`n"
 Check ($p.ExitCode -eq 0 -and $xml -match "HighestAvailable" -and $xml -match "PT0S") "admin task is made"
 Ours | Stop-Process -Force; Start-Sleep 1
@@ -184,24 +244,25 @@ Start-Sleep 4
 Check ((Ours).Count -eq 1) "admin task starts the app"
 Check ([bool](Hotkey)) "the shortcut works from the admin copy"
 [T]::Keys(0x1B)
-$p = Run $app ("--task off")
+$p = Run $worker ("--task off")
 Check ($p.ExitCode -eq 0 -and -not (Get-ScheduledTask "MerrickBro Snipping-Tool" -ErrorAction SilentlyContinue)) "admin task is removed"
 
 # --== UPDATE ==--
 Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).FileVersion -eq $env:VERSION) "app version is $env:VERSION"
 $first = try { [bool](Invoke-RestMethod "https://api.github.com/repos/MerrickBro/Snipping-Tool/releases/latest" -Headers @{ "User-Agent" = "Snipping-Tool" }) } catch { if ($_.Exception.Response.StatusCode.value__ -ne 404) { throw }; $false }
 if ($first) {
-  $p = Run $app ("--update-test", "`"$shots\update.txt`"")
+  $p = Run $worker ("--update-test", "`"$shots\update.txt`"")
   $t = Get-Content "$shots\update.txt" -Raw
   Check ($p.ExitCode -eq 0 -and $t -match "got=\d+\.\d+\.\d+ .+Installer\.exe") "downloads and verifies the latest release: $t"
   $want = ($t -split "[= ]")[3]
   Ours | Stop-Process -Force; Start-Sleep 1
-  Copy-Item (Join-Path (Split-Path $PSScriptRoot) "old\Snipping-Tool.exe") $app -Force
+  foreach ($f in $app, $worker) { Copy-Item (Join-Path (Split-Path $PSScriptRoot) "old\$(Split-Path $f -Leaf)") $f -Force }
   Start-Process $app -ArgumentList "--quiet"
   foreach ($i in 1..90) { Start-Sleep 1; $v = try { [Diagnostics.FileVersionInfo]::GetVersionInfo($app).FileVersion } catch { "" }; if ($v -eq $want -and (Ours)) { break } }
   Check ($v -eq $want -and (Ours).Count -eq 1) "version 0.0.1 updates itself to $want, got $v"
   $null = Run $setup $quiet
   Start-Sleep 3
+  Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).FileVersion -eq $env:VERSION -and (Ours).Count -eq 1) "installs over the released version"
 } else { Write-Host "SKIP update download, there is no release yet" }
 Remove-ItemProperty $run "Snipping-Tool"
 $old = (Ours)[0].Id

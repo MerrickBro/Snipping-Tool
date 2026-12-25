@@ -9,30 +9,36 @@ namespace SnippingTool
     class Thumb : Form
     {
         // --== VARIABLES ==--
+        public new const string Name = "SNIP COPIED";
         readonly Bitmap small;
         readonly Rectangle pic;
         readonly Font font;
-        readonly string note;
+        readonly string note, words;
         readonly float scale;
         readonly Timer clock = new Timer { Interval = 50 };
         int left = 120;
-        public event Action Edit;
+        public event Action Edit, Grab;
 
-        public Thumb(Bitmap snip, string note, Rectangle work, float scale, Action folder)
+        public Thumb(Bitmap snip, string words, string note, Rectangle work, float scale, Action folder)
         {
             this.note = note;
+            this.words = words;
             this.scale = scale;
             int Px(float v) => (int)Math.Round(v * scale);
             font = Look.Font(16 * scale);
             var size = new Size(Px(320), Px(230));
             var room = new Rectangle(Px(10), Px(36), size.Width - Px(20), size.Height - Px(84));
-            var zoom = Math.Min(1f, Math.Min(room.Width / (float)snip.Width, room.Height / (float)snip.Height));
-            var fit = new Size(Math.Max(1, (int)(snip.Width * zoom)), Math.Max(1, (int)(snip.Height * zoom)));
-            small = new Bitmap(fit.Width, fit.Height);
-            using (var g = Graphics.FromImage(small)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(snip, 0, 0, fit.Width, fit.Height); }
-            pic = new Rectangle(room.X + (room.Width - fit.Width) / 2, room.Y + (room.Height - fit.Height) / 2, fit.Width, fit.Height);
+            pic = room;
+            if (snip != null)
+            {
+                var zoom = Math.Min(1f, Math.Min(room.Width / (float)snip.Width, room.Height / (float)snip.Height));
+                var fit = new Size(Math.Max(1, (int)(snip.Width * zoom)), Math.Max(1, (int)(snip.Height * zoom)));
+                small = new Bitmap(fit.Width, fit.Height);
+                using (var g = Graphics.FromImage(small)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(snip, 0, 0, fit.Width, fit.Height); }
+                pic = new Rectangle(room.X + (room.Width - fit.Width) / 2, room.Y + (room.Height - fit.Height) / 2, fit.Width, fit.Height);
+            }
 
-            Text = "SNIP COPIED";
+            Text = Name;
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -45,10 +51,10 @@ namespace SnippingTool
 
             var x = Px(10);
             void Add(string t, Action a) { var k = new Key(t, scale, (s, e) => a()) { Location = new Point(x, size.Height - Px(40)) }; Controls.Add(k); x += k.Width + Px(6); }
-            Add("EDIT", () => Edit?.Invoke());
+            if (snip != null) { Add("EDIT", () => Edit?.Invoke()); Add("TEXT", () => Grab?.Invoke()); }
             if (folder != null) Add("FOLDER", folder);
             Add("CLOSE", Close);
-            Click += (s, e) => Edit?.Invoke();
+            Click += (s, e) => { if (snip != null) Edit?.Invoke(); else Close(); };
             clock.Tick += Tick;
             clock.Start();
         }
@@ -70,10 +76,15 @@ namespace SnippingTool
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             using (var p = new Pen(Look.High)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
             using (var b = new SolidBrush(Look.High)) g.DrawString(note, font, b, new RectangleF(10 * scale, 6 * scale, Width - 20 * scale, 26 * scale), Look.Left);
+            if (small == null)
+            {
+                using (var b = new SolidBrush(Look.Ink)) using (var f = new Font("Segoe UI", 14 * scale, GraphicsUnit.Pixel)) using (var how = new StringFormat { Trimming = StringTrimming.EllipsisCharacter }) g.DrawString(words, f, b, pic, how);
+                return;
+            }
             g.DrawImageUnscaled(small, pic.Location);
             using (var p = new Pen(Look.Frame)) g.DrawRectangle(p, pic.X - 1, pic.Y - 1, pic.Width + 1, pic.Height + 1);
         }
 
-        protected override void Dispose(bool all) { if (all) { clock.Dispose(); small.Dispose(); font.Dispose(); } base.Dispose(all); }
+        protected override void Dispose(bool all) { if (all) { clock.Dispose(); small?.Dispose(); font.Dispose(); } base.Dispose(all); }
     }
 }
