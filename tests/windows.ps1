@@ -72,7 +72,7 @@ $folder = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Screenshots"
 Check ("$((Get-ScheduledTask 'MerrickBro Snipping-Tool Update').Actions.Arguments)" -eq "--update") "update task is made"
 
 # --== SOMETHING TO SNIP ==--
-$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$f.TopMost = `$true; [Windows.Forms.Application]::Run(`$f)"
+$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
 Check ([bool](Wait "TARGET")) "test window is up"
 Start-Sleep 1
 [T]::Click(400, 480)

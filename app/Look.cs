@@ -38,7 +38,7 @@ namespace SnippingTool
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
             using (var b = new SolidBrush(on ? High : hover ? Frame : Panel)) g.FillRectangle(b, r);
             using (var p = new Pen(on || hover ? High : Frame)) g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
-            using (var b = new SolidBrush(off ? Frame : on ? Back : hover ? High : Ink)) g.DrawString(text, f, b, r, Middle);
+            using (var b = new SolidBrush(off ? Color.FromArgb(0x55, 0x66, 0x74) : on ? Back : hover ? High : Ink)) g.DrawString(text, f, b, r, Middle);
         }
     }
 
