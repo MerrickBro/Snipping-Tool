@@ -43,9 +43,9 @@ namespace SnippingTool
         // -= The screen is copied before anything else loads =-
         static int Snip(bool text)
         {
-            using (var cover = new Mutex(true, @"Local\MerrickBro.Snipping-Tool.Cover", out var first))
+            using (var cover = new Mutex(false, @"Local\MerrickBro.Snipping-Tool.Cover"))
             {
-                if (!first) return 0;
+                try { if (!cover.WaitOne(0)) return 0; } catch (AbandonedMutexException) { }
                 var before = Native.GetForegroundWindow();
                 var area = SystemInformation.VirtualScreen;
                 Native.CloseThumbs();
