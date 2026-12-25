@@ -51,8 +51,8 @@ function Shot($name) { Start-Sleep -Milliseconds 400; [T]::Shot("$shots\$name.pn
 function Hotkey { [T]::Keys(0x5B, 0x10, 0x53); $r = Wait "SNIP"; Start-Sleep -Milliseconds 300; $r }
 function Newest { Get-ChildItem $folder -Filter "Snip *.png" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime, Name | Select-Object -Last 1 }
 function Count { @(Get-ChildItem $folder -Filter "Snip *.png" -ErrorAction SilentlyContinue).Count }
-function Clip { foreach ($i in 1..20) { $c = [Windows.Forms.Clipboard]::GetImage(); if ($c) { return $c }; Start-Sleep -Milliseconds 150 } }
-function Text { foreach ($i in 1..40) { $c = [Windows.Forms.Clipboard]::GetText(); if ($c) { return $c }; Start-Sleep -Milliseconds 150 } }
+function Clip { foreach ($i in 1..20) { $c = try { [Windows.Forms.Clipboard]::GetImage() } catch { $null }; if ($c) { return $c }; Start-Sleep -Milliseconds 150 } }
+function Text { foreach ($i in 1..40) { $c = try { [Windows.Forms.Clipboard]::GetText() } catch { "" }; if ($c) { return $c }; Start-Sleep -Milliseconds 150 } }
 function Workers { @(Get-Process Snipping-Tool-Window -ErrorAction SilentlyContinue).Count }
 function Ours { @(Get-Process Snipping-Tool -ErrorAction SilentlyContinue) }
 $real = [bool](Get-AppxPackage Microsoft.ScreenSketch)
