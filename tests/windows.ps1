@@ -167,6 +167,7 @@ Start-Sleep 1
 [T]::Click($t[0] + 97, $t[1] + $t[3] - 25)
 $c = Text
 Check ("$c".Trim() -eq "SECRET 1234 5678") "the thumbnail's TEXT button works, got '$c'"
+[Windows.Forms.Cursor]::Position = New-Object Drawing.Point 20, 400
 Start-Sleep 9
 Check ((Workers) -eq 0) "nothing but the listener is left running"
 
