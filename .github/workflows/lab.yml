@@ -1,0 +1,14 @@
+name: lab
+on:
+  push:
+    branches: [claude/text-lab]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: dotnet build lab/lab.csproj -c Release -o labout; if ($LASTEXITCODE) { throw "build" }; ./labout/lab.exe
