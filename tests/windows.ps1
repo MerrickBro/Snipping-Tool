@@ -162,7 +162,7 @@ Shot "text-copied"
 Check ("$c".Trim() -ceq "SECRET 1234 5678") "text goes to the clipboard, got '$c'"
 [Windows.Forms.Clipboard]::Clear()
 [T]::Keys(0x5B, 0x10, 0x54); $null = Wait "SNIP"; Start-Sleep -Milliseconds 300
-[T]::Drag(@(155, 312, 520, 352), $false)
+[T]::Drag(@(155, 432, 520, 472), $false)
 Shot "small-text"
 [T]::Up()
 $c = Text
