@@ -2,22 +2,13 @@
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
 
 namespace SnippingTool
 {
     static class Reader
     {
-        // -= Chinese, Japanese and Korean only for people who type them, icons look like them =-
-        static bool Asian()
-        {
-            return InputLanguage.InstalledInputLanguages.Cast<InputLanguage>().Select(l => l.Culture).Concat(new[] { CultureInfo.CurrentUICulture }).Any(c => new[] { "zh", "ja", "ko" }.Contains(c.TwoLetterISOLanguageName));
-        }
-
         public static string Read(Bitmap snip)
         {
             int w = snip.Width, h = snip.Height;
@@ -30,7 +21,7 @@ namespace SnippingTool
                 flat.UnlockBits(d);
             }
             var dir = AppDomain.CurrentDomain.BaseDirectory;
-            using (var lines = new Lines(Path.Combine(dir, "find.onnx"), Path.Combine(dir, "read.onnx"), Asian())) return lines.Read(pixels, w, h);
+            using (var lines = new Lines(Path.Combine(dir, "find.onnx"), Path.Combine(dir, "read.onnx"))) return lines.Read(pixels, w, h);
         }
     }
 }

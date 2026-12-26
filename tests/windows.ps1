@@ -85,7 +85,7 @@ $qr.Format = "QR_CODE"
 $qr.Options = New-Object ZXing.Common.EncodingOptions -Property @{ Width = 180; Height = 180; Margin = 2 }
 $qr.Write("https://github.com/MerrickBro").Save("$env:TEMP\qr.png")
 $font = Join-Path (Split-Path $PSScriptRoot) "assets\3270.ttf"
-$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$q = New-Object Windows.Forms.PictureBox; `$q.Image = [Drawing.Image]::FromFile('$env:TEMP\qr.png'); `$q.SizeMode = 'AutoSize'; `$q.Location = '440,170'; `$f.Controls.Add(`$q); `$c = New-Object Drawing.Text.PrivateFontCollection; `$c.AddFontFile('$font'); foreach (`$i in 0, 1) { `$s = New-Object Windows.Forms.Label; `$s.UseCompatibleTextRendering = `$true; `$s.Font = New-Object Drawing.Font(`$c.Families[0], 17, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel); `$s.Text = ('ReservedFlashlightSlot', 'FlipMods')[`$i]; `$s.ForeColor = ('#E8E8E8', '#646464')[`$i]; `$s.BackColor = '#080808'; `$s.AutoSize = `$true; `$s.Location = ('40,290', '255,290')[`$i]; `$f.Controls.Add(`$s) }; `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
+$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$q = New-Object Windows.Forms.PictureBox; `$q.Image = [Drawing.Image]::FromFile('$env:TEMP\qr.png'); `$q.SizeMode = 'AutoSize'; `$q.Location = '440,170'; `$f.Controls.Add(`$q); `$c = New-Object Drawing.Text.PrivateFontCollection; `$c.AddFontFile('$font'); `$j = New-Object Windows.Forms.Label; `$j.Font = New-Object Drawing.Font('MS Gothic', 14); `$j.Text = -join [char[]](0x6EDE, 0x5728, 0x3092, 0x697D, 0x3057, 0x3080); `$j.ForeColor = 'White'; `$j.AutoSize = `$true; `$j.Location = '40,330'; `$f.Controls.Add(`$j); foreach (`$i in 0, 1) { `$s = New-Object Windows.Forms.Label; `$s.UseCompatibleTextRendering = `$true; `$s.Font = New-Object Drawing.Font(`$c.Families[0], 17, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel); `$s.Text = ('ReservedFlashlightSlot', 'FlipMods')[`$i]; `$s.ForeColor = ('#E8E8E8', '#646464')[`$i]; `$s.BackColor = '#080808'; `$s.AutoSize = `$true; `$s.Location = ('40,290', '255,290')[`$i]; `$f.Controls.Add(`$s) }; `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
 Check ([bool](Wait "TARGET")) "test window is up"
 Start-Sleep 1
 [T]::Click(400, 480)
@@ -167,6 +167,17 @@ Shot "small-text"
 [T]::Up()
 $c = Text
 Check ("$c" -ceq "ReservedFlashlightSlot FlipMods") "small terminal text is read right, got '$c'"
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x54); $null = Wait "SNIP"; Start-Sleep -Milliseconds 300
+[T]::Drag(@(155, 474, 420, 512), $true)
+$c = Text
+Check ("$c" -ceq (-join [char[]](0x6EDE, 0x5728, 0x3092, 0x697D, 0x3057, 0x3080))) "Japanese is read, got $("$c".ToCharArray() | ForEach-Object { '{0:X4}' -f [int]$_ })"
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x54); $null = Wait "SNIP"; Start-Sleep -Milliseconds 300
+[T]::Drag(@(2, 100, 1020, 710), $true)
+$peak = 0; $c = ""; $clock = [Diagnostics.Stopwatch]::StartNew()
+while (-not $c -and $clock.Elapsed.TotalSeconds -lt 30) { Get-Process Snipping-Tool-Window -ErrorAction SilentlyContinue | ForEach-Object { $peak = [Math]::Max($peak, $_.PeakWorkingSet64) }; $c = try { [Windows.Forms.Clipboard]::GetText() } catch { "" }; Start-Sleep -Milliseconds 50 }
+Check ("$c" -match "SECRET 1234 5678" -and $peak -lt 500MB) "a big area is read in $([Math]::Round($clock.Elapsed.TotalSeconds, 1)) s with $([Math]::Round($peak / 1MB)) MB at most"
 $null = Hotkey
 [T]::Keys(0x31); [T]::Drag(@(135, 180, 650, 300), $true)
 $t = (Wait "SNIP COPIED") -split "," | ForEach-Object { [int]$_ }
