@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Linq;
 using System.Runtime.InteropServices;
 using ZXing;
 
@@ -11,8 +12,12 @@ namespace SnippingTool
     static class Codes
     {
         // -= What the code says, or null when there is none =-
-        public static string Read(Bitmap snip)
+        public static string Read(Bitmap snip) { return Read(snip, out _); }
+
+        // -= Main is true when the code fills a good part of the snip =-
+        public static string Read(Bitmap snip, out bool main)
         {
+            main = false;
             int w = snip.Width, h = snip.Height;
             var bytes = new byte[w * h * 4];
             var d = snip.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
@@ -23,7 +28,10 @@ namespace SnippingTool
             reader.Options.TryHarder = true;
             reader.Options.TryInverted = true;
             var found = reader.Decode(new RGBLuminanceSource(bytes, w, h, RGBLuminanceSource.BitmapFormat.BGRA32));
-            return string.IsNullOrEmpty(found?.Text) ? null : found.Text;
+            if (string.IsNullOrEmpty(found?.Text)) return null;
+            var p = found.ResultPoints.Where(x => x != null).ToList();
+            main = (p.Max(x => x.X) - p.Min(x => x.X)) * (p.Max(x => x.Y) - p.Min(x => x.Y)) > 0.12f * w * h;
+            return found.Text;
         }
 
         // -= Only web links open, anything else is just text =-
