@@ -1,0 +1,1 @@
+now=1.2.4 got=1.2.1 C:\Program Files\Snipping-Tool\update\Snipping-Tool Installer.exe

@@ -1,0 +1,155 @@
+﻿2026-12-26 02:06:27.289   Log opened. (Time zone: UTC+00:00)
+2026-12-26 02:06:27.289   Setup version: Inno Setup version 6.7.1
+2026-12-26 02:06:27.289   Original Setup EXE: D:\a\Snipping-Tool\Snipping-Tool\Snipping-Tool Installer.exe
+2026-12-26 02:06:27.289   Setup command line: /SL5="$80044,32093618,896000,D:\a\Snipping-Tool\Snipping-Tool\Snipping-Tool Installer.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=D:\a\Snipping-Tool\Snipping-Tool\shots\install.log /TASKS="autostart,windowsone" 
+2026-12-26 02:06:27.289   Windows version: 10.0.26100
+2026-12-26 02:06:27.289   Windows architecture: x64 (64-bit)
+2026-12-26 02:06:27.289   Machine types supported by system: x86 x64
+2026-12-26 02:06:27.289   User privileges: Administrative
+2026-12-26 02:06:27.294   Administrative install mode: Yes
+2026-12-26 02:06:27.294   Install mode root key: HKEY_LOCAL_MACHINE
+2026-12-26 02:06:27.294   64-bit install mode: Yes
+2026-12-26 02:06:27.295   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-26 02:06:27.297   Created protected temporary directory: C:\Users\RUNNER~1\AppData\Local\Temp\is-OPX3QPK5TB.tmp
+2026-12-26 02:06:27.530   Starting the installation process.
+2026-12-26 02:06:27.531   Creating directory: C:\Program Files\Snipping-Tool
+2026-12-26 02:06:27.532   Directory for uninstall files: C:\Program Files\Snipping-Tool
+2026-12-26 02:06:27.532   Creating new uninstall log: C:\Program Files\Snipping-Tool\unins000.dat
+2026-12-26 02:06:27.618   -- File entry --
+2026-12-26 02:06:27.618   Dest filename: C:\Program Files\Snipping-Tool\unins000.exe
+2026-12-26 02:06:27.618   Non-default bitness: 32-bit
+2026-12-26 02:06:27.720   Time stamp of our file: 2026-12-26 02:06:27.227
+2026-12-26 02:06:27.720   Installing the file.
+2026-12-26 02:06:27.738   Successfully installed the file.
+2026-12-26 02:06:27.738   -- File entry --
+2026-12-26 02:06:27.738   Dest filename: C:\Program Files\Snipping-Tool\find.onnx
+2026-12-26 02:06:27.738   Time stamp of our file: 2026-12-08 02:12:56.000
+2026-12-26 02:06:27.738   Installing the file.
+2026-12-26 02:06:28.341   Successfully installed the file.
+2026-12-26 02:06:28.341   -- File entry --
+2026-12-26 02:06:28.341   Dest filename: C:\Program Files\Snipping-Tool\Microsoft.ML.OnnxRuntime.dll
+2026-12-26 02:06:28.341   Time stamp of our file: 2026-11-13 07:36:00.000
+2026-12-26 02:06:28.341   Installing the file.
+2026-12-26 02:06:28.353   Successfully installed the file.
+2026-12-26 02:06:28.353   -- File entry --
+2026-12-26 02:06:28.353   Dest filename: C:\Program Files\Snipping-Tool\msvcp140.dll
+2026-12-26 02:06:28.353   Time stamp of our file: 2026-12-13 22:27:14.000
+2026-12-26 02:06:28.353   Installing the file.
+2026-12-26 02:06:28.370   Successfully installed the file.
+2026-12-26 02:06:28.370   -- File entry --
+2026-12-26 02:06:28.370   Dest filename: C:\Program Files\Snipping-Tool\msvcp140_1.dll
+2026-12-26 02:06:28.370   Time stamp of our file: 2026-12-13 22:27:14.000
+2026-12-26 02:06:28.370   Installing the file.
+2026-12-26 02:06:28.372   Successfully installed the file.
+2026-12-26 02:06:28.372   -- File entry --
+2026-12-26 02:06:28.372   Dest filename: C:\Program Files\Snipping-Tool\ONNX Runtime notices.txt
+2026-12-26 02:06:28.372   Time stamp of our file: 2026-11-13 07:29:32.000
+2026-12-26 02:06:28.372   Installing the file.
+2026-12-26 02:06:28.380   Successfully installed the file.
+2026-12-26 02:06:28.380   -- File entry --
+2026-12-26 02:06:28.380   Dest filename: C:\Program Files\Snipping-Tool\onnxruntime.dll
+2026-12-26 02:06:28.380   Time stamp of our file: 2026-11-13 06:48:38.000
+2026-12-26 02:06:28.380   Installing the file.
+2026-12-26 02:06:28.891   Successfully installed the file.
+2026-12-26 02:06:28.891   -- File entry --
+2026-12-26 02:06:28.891   Dest filename: C:\Program Files\Snipping-Tool\read.onnx
+2026-12-26 02:06:28.891   Time stamp of our file: 2026-12-08 02:13:00.000
+2026-12-26 02:06:28.891   Installing the file.
+2026-12-26 02:06:30.169   Successfully installed the file.
+2026-12-26 02:06:30.169   -- File entry --
+2026-12-26 02:06:30.169   Dest filename: C:\Program Files\Snipping-Tool\Snipping-Tool-Window.exe
+2026-12-26 02:06:30.169   Time stamp of our file: 2026-12-26 02:05:40.000
+2026-12-26 02:06:30.169   Installing the file.
+2026-12-26 02:06:30.179   Successfully installed the file.
+2026-12-26 02:06:30.179   -- File entry --
+2026-12-26 02:06:30.179   Dest filename: C:\Program Files\Snipping-Tool\Snipping-Tool-Window.exe.config
+2026-12-26 02:06:30.179   Time stamp of our file: 2026-12-26 02:05:36.000
+2026-12-26 02:06:30.179   Installing the file.
+2026-12-26 02:06:30.180   Successfully installed the file.
+2026-12-26 02:06:30.180   -- File entry --
+2026-12-26 02:06:30.180   Dest filename: C:\Program Files\Snipping-Tool\Snipping-Tool.exe
+2026-12-26 02:06:30.181   Time stamp of our file: 2026-12-26 02:05:54.000
+2026-12-26 02:06:30.181   Installing the file.
+2026-12-26 02:06:30.187   Successfully installed the file.
+2026-12-26 02:06:30.187   -- File entry --
+2026-12-26 02:06:30.187   Dest filename: C:\Program Files\Snipping-Tool\System.Buffers.dll
+2026-12-26 02:06:30.187   Time stamp of our file: 2020-02-19 10:05:18.000
+2026-12-26 02:06:30.187   Installing the file.
+2026-12-26 02:06:30.189   Successfully installed the file.
+2026-12-26 02:06:30.189   -- File entry --
+2026-12-26 02:06:30.189   Dest filename: C:\Program Files\Snipping-Tool\System.Memory.dll
+2026-12-26 02:06:30.189   Time stamp of our file: 2022-05-08 03:31:02.000
+2026-12-26 02:06:30.189   Installing the file.
+2026-12-26 02:06:30.194   Successfully installed the file.
+2026-12-26 02:06:30.194   -- File entry --
+2026-12-26 02:06:30.194   Dest filename: C:\Program Files\Snipping-Tool\System.Numerics.Vectors.dll
+2026-12-26 02:06:30.195   Time stamp of our file: 2018-05-15 13:29:44.000
+2026-12-26 02:06:30.195   Installing the file.
+2026-12-26 02:06:30.197   Successfully installed the file.
+2026-12-26 02:06:30.197   -- File entry --
+2026-12-26 02:06:30.197   Dest filename: C:\Program Files\Snipping-Tool\System.Runtime.CompilerServices.Unsafe.dll
+2026-12-26 02:06:30.199   Time stamp of our file: 2020-02-19 10:05:16.000
+2026-12-26 02:06:30.199   Installing the file.
+2026-12-26 02:06:30.199   Successfully installed the file.
+2026-12-26 02:06:30.199   -- File entry --
+2026-12-26 02:06:30.199   Dest filename: C:\Program Files\Snipping-Tool\THIRD-PARTY.txt
+2026-12-26 02:06:30.199   Time stamp of our file: 2026-12-26 02:05:16.000
+2026-12-26 02:06:30.201   Installing the file.
+2026-12-26 02:06:30.201   Successfully installed the file.
+2026-12-26 02:06:30.201   -- File entry --
+2026-12-26 02:06:30.201   Dest filename: C:\Program Files\Snipping-Tool\vcruntime140.dll
+2026-12-26 02:06:30.201   Time stamp of our file: 2026-12-13 22:27:14.000
+2026-12-26 02:06:30.201   Installing the file.
+2026-12-26 02:06:30.208   Successfully installed the file.
+2026-12-26 02:06:30.208   -- File entry --
+2026-12-26 02:06:30.208   Dest filename: C:\Program Files\Snipping-Tool\vcruntime140_1.dll
+2026-12-26 02:06:30.209   Time stamp of our file: 2026-12-13 22:27:14.000
+2026-12-26 02:06:30.209   Installing the file.
+2026-12-26 02:06:30.216   Successfully installed the file.
+2026-12-26 02:06:30.216   -- File entry --
+2026-12-26 02:06:30.216   Dest filename: C:\Program Files\Snipping-Tool\zxing.dll
+2026-12-26 02:06:30.217   Time stamp of our file: 2025-10-25 18:30:48.000
+2026-12-26 02:06:30.217   Installing the file.
+2026-12-26 02:06:30.234   Successfully installed the file.
+2026-12-26 02:06:30.234   -- Icon entry --
+2026-12-26 02:06:30.234   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Snipping-Tool.lnk
+2026-12-26 02:06:30.234   Creating the icon.
+2026-12-26 02:06:30.656   Successfully created the icon.
+2026-12-26 02:06:30.660   Saving uninstall information.
+2026-12-26 02:06:30.660   Creating new uninstall key: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5E1B7D90-3C4A-4F26-8A7B-D2C96E0F1B35}_is1
+2026-12-26 02:06:30.660   Writing uninstall key values.
+2026-12-26 02:06:30.660   Detected previous non administrative install? No
+2026-12-26 02:06:30.660   Detected previous administrative 32-bit install? No
+2026-12-26 02:06:30.673   Installation process succeeded.
+2026-12-26 02:06:30.675   -- Run entry --
+2026-12-26 02:06:30.675   Run as: Original user
+2026-12-26 02:06:30.675   Type: Exec
+2026-12-26 02:06:30.675   Filename: C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe
+2026-12-26 02:06:30.675   Parameters: -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage Microsoft.ScreenSketch | Remove-AppxPackage"
+2026-12-26 02:06:31.162   Process exit code: 0
+2026-12-26 02:06:31.162   -- Run entry --
+2026-12-26 02:06:31.162   Run as: Current user
+2026-12-26 02:06:31.162   Type: Exec
+2026-12-26 02:06:31.162   Filename: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\ngen.exe
+2026-12-26 02:06:31.162   Parameters: install "C:\Program Files\Snipping-Tool\Snipping-Tool-Window.exe" /nologo /silent
+2026-12-26 02:06:36.575   Process exit code: 0
+2026-12-26 02:06:36.575   -- Run entry --
+2026-12-26 02:06:36.575   Run as: Current user
+2026-12-26 02:06:36.575   Type: Exec
+2026-12-26 02:06:36.575   Filename: C:\Program Files\Snipping-Tool\Snipping-Tool-Window.exe
+2026-12-26 02:06:36.575   Parameters: --task update
+2026-12-26 02:06:36.697   Process exit code: 0
+2026-12-26 02:06:36.697   -- Run entry --
+2026-12-26 02:06:36.697   Run as: Original user
+2026-12-26 02:06:36.697   Type: Exec
+2026-12-26 02:06:36.697   Filename: C:\Program Files\Snipping-Tool\Snipping-Tool-Window.exe
+2026-12-26 02:06:36.697   Parameters: --startup-on
+2026-12-26 02:06:36.748   Process exit code: 0
+2026-12-26 02:06:36.748   -- Run entry --
+2026-12-26 02:06:36.748   Run as: Original user
+2026-12-26 02:06:36.748   Type: Exec
+2026-12-26 02:06:36.748   Filename: C:\Program Files\Snipping-Tool\Snipping-Tool.exe
+2026-12-26 02:06:36.748   Parameters: --quiet
+2026-12-26 02:06:36.754   Need to restart Windows? No
+2026-12-26 02:06:36.756   Deinitializing Setup.
+2026-12-26 02:06:36.762   Log closed.
