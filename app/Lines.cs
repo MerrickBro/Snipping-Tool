@@ -13,14 +13,13 @@ namespace SnippingTool
     class Lines : IDisposable
     {
         // --== VARIABLES ==--
-        const int Edge = 32, Tall = 48;
+        const int Edge = 32, Tall = 48, Tile = 736, Rim = 64;
         readonly InferenceSession find, read;
         readonly string[] letters;
-        readonly bool[] skip;
 
-        class Box { public int L, T, R, B; public string Text; public int High => B - T; }
+        class Box { public int L, T, R, B; public string Text; public float Sure; public int High => B - T; }
 
-        public Lines(string finder, string reader, bool asian)
+        public Lines(string finder, string reader)
         {
             using (var o = new SessionOptions { EnableCpuMemArena = false })
             {
@@ -28,7 +27,6 @@ namespace SnippingTool
                 read = new InferenceSession(reader, o);
             }
             letters = read.ModelMetadata.CustomMetadataMap["character"].Split('\n');
-            skip = letters.Select(x => !asian && x.Length > 0 && x[0] >= 0x2E80).ToArray();
         }
 
         // -= Pixels are blue, green, red with no gaps between rows =-
@@ -37,7 +35,7 @@ namespace SnippingTool
             var boxes = Find(pixels, w, h);
             foreach (var b in boxes) b.Text = ReadLine(pixels, w, b);
             var rows = new List<List<Box>>();
-            foreach (var b in boxes.Where(x => x.Text != null).OrderBy(x => x.T + x.B))
+            foreach (var b in boxes.Where(x => x.Text != null && (boxes.Count < 4 || !IsIcon(x))).OrderBy(x => x.T + x.B))
             {
                 var row = rows.LastOrDefault();
                 if (row == null || Math.Min(row[0].B, b.B) - Math.Max(row[0].T, b.T) < 0.5 * Math.Min(row[0].High, b.High)) rows.Add(row = new List<Box>());
@@ -46,20 +44,22 @@ namespace SnippingTool
             return string.Join(Environment.NewLine, rows.Select(r => string.Join(" ", r.OrderBy(b => b.L).Select(b => b.Text))));
         }
 
+        // -= On a busy screen, a lone letter or an unsure scrap is a picture =-
+        static bool IsIcon(Box b)
+        {
+            if (b.Text.Length == 1) return char.IsLetter(b.Text[0]) || b.Text[0] > 0x7F || (char.IsDigit(b.Text[0]) && b.Sure < 0.9f);
+            return b.Text.Length == 2 && b.Sure < 0.8f;
+        }
+
         // --== FIND ==--
         List<Box> Find(byte[] p, int w, int h)
         {
-            var zoom = w * (long)h < 1500000 ? 2 : 1;
-            int W = (w * zoom + 2 * Edge + 31) / 32 * 32, H = (h * zoom + 2 * Edge + 31) / 32 * 32;
-            var data = new float[3 * W * H];
-            for (var y = 0; y < H; y++)
-                for (var x = 0; x < W; x++)
-                {
-                    float sx = Math.Max(0, Math.Min(w - 1, (x - Edge + 0.5f) / zoom - 0.5f)), sy = Math.Max(0, Math.Min(h - 1, (y - Edge + 0.5f) / zoom - 0.5f));
-                    Put(data, y * W + x, W * H, p, w, h, sx, sy);
-                }
-            float[] map;
-            using (var r = find.Run(new[] { NamedOnnxValue.CreateFromTensor("x", new DenseTensor<float>(data, new[] { 1, 3, H, W })) })) map = r.First().AsTensor<float>().ToArray();
+            var zoom = w * (long)h < 1500000 ? 2f : w * (long)h < 2500000 ? 1.5f : 1f;
+            int W = ((int)(w * zoom) + 2 * Edge + 31) / 32 * 32, H = ((int)(h * zoom) + 2 * Edge + 31) / 32 * 32;
+            var map = new float[W * H];
+            for (var ty = 0; ty == 0 || ty + 2 * Rim < H; ty += Tile - 2 * Rim)
+                for (var tx = 0; tx == 0 || tx + 2 * Rim < W; tx += Tile - 2 * Rim)
+                    Look(p, w, h, zoom, map, W, H, tx, ty);
 
             var list = new List<Box>();
             var stack = new Stack<int>();
@@ -92,6 +92,23 @@ namespace SnippingTool
             return list;
         }
 
+        // -= One tile at a time keeps memory low; the rim gives each tile its surroundings =-
+        void Look(byte[] p, int w, int h, float zoom, float[] map, int W, int H, int left, int top)
+        {
+            int tw = Math.Min(Tile, W - left), th = Math.Min(Tile, H - top);
+            var data = new float[3 * tw * th];
+            for (var y = 0; y < th; y++)
+                for (var x = 0; x < tw; x++)
+                {
+                    float sx = Math.Max(0, Math.Min(w - 1, (left + x - Edge + 0.5f) / zoom - 0.5f)), sy = Math.Max(0, Math.Min(h - 1, (top + y - Edge + 0.5f) / zoom - 0.5f));
+                    Put(data, y * tw + x, tw * th, p, w, h, sx, sy);
+                }
+            float[] part;
+            using (var r = find.Run(new[] { NamedOnnxValue.CreateFromTensor("x", new DenseTensor<float>(data, new[] { 1, 3, th, tw })) })) part = r.First().AsTensor<float>().ToArray();
+            int x0 = left == 0 ? 0 : Rim, y0 = top == 0 ? 0 : Rim;
+            for (var y = y0; y < th; y++) Array.Copy(part, y * tw + x0, map, (top + y) * W + left + x0, tw - x0);
+        }
+
         // --== READ ==--
         string ReadLine(byte[] p, int stride, Box b)
         {
@@ -120,12 +137,14 @@ namespace SnippingTool
             for (var i = 0; i < odds.Length; i += kinds)
             {
                 var best = 0;
-                for (var k = 1; k < kinds; k++) if (odds[i + k] > odds[i + best] && (k > skip.Length || !skip[k - 1])) best = k;
+                for (var k = 1; k < kinds; k++) if (odds[i + k] > odds[i + best]) best = k;
                 if (best != 0 && best != last) { text.Append(best <= letters.Length ? letters[best - 1] : " "); sum += odds[i + best]; count++; }
                 last = best;
             }
             var line = Regex.Replace(text.ToString().Trim(), @"(?<=\p{L})×|×(?=\p{L})", "x");
-            return line.Length == 0 || sum / count < 0.5f ? null : line;
+            line = Regex.Replace(line, @"[.…]{2,}$", "...");
+            b.Sure = count == 0 ? 0 : sum / count;
+            return line.Length == 0 || b.Sure < 0.5f ? null : line;
         }
 
         // --== PIXELS ==--

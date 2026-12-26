@@ -6,6 +6,7 @@
 - The two talk through one registered message (`Say` in `Native.cs`, `GO_` in the listener): keep both lists in step. The listener reads settings.json with plain text searches, so `Settings.Write` must keep its exact form.
 - The snip screen is copied first thing in `Program.Snip`, and the installer runs ngen, to keep the wait after the shortcut short. Avoid loading libraries on that path.
 - WIN+SHIFT+A repeats the last area from `last.txt` with no snip screen. Win+Shift+R is left alone: Windows uses it for screen recording.
+- Reading memory matters to Merrick too: `Lines.cs` looks at big areas in tiles, which took a full screen from about 750 to 280 MB. Try reader changes on many samples, since a fix for one word often breaks another.
 - `Lines.cs` has no Windows calls, so it can be built and tried on any OS. The Visual C++ runtime ONNX Runtime needs is shipped beside it.
 - The windows program is per-monitor DPI aware with `AutoScaleMode.None`: sizes are pixels times `Native.Scale`.
 - `Startup.cs`: HKCU Run value, or a highest-privileges task for WORK OVER ADMIN PROGRAMS. A normal start then hands over to the task. An admin copy downloads updates into the install folder, never a user-writable one.

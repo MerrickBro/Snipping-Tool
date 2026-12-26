@@ -248,7 +248,7 @@ namespace SnippingTool
         }
 
         // -= Copied words, with a button when they are a web link =-
-        void Words(string text, bool qr, Point at)
+        void Words(string text, bool qr, Point at, string code = null)
         {
             var link = qr && Codes.IsLink(text);
             var ok = Store.Copy(text);
@@ -257,23 +257,26 @@ namespace SnippingTool
             t.Click += (s, e) => t.Close();
             if (link) t.Add("OPEN", () => { try { Process.Start(new Uri(text).AbsoluteUri); } catch (System.ComponentModel.Win32Exception) { } t.Close(); });
             t.Add("CLOSE", t.Close);
+            if (code != null) t.Add("QR", () => { Words(code, true, at); t.Close(); }, true);
         }
 
         // -= Text or a QR code in the snip to the clipboard =-
         async Task Grab(Bitmap snip, Point at)
         {
-            string text, note = null;
+            string text, code = null, note = null;
             try
             {
-                var code = await Task.Run(() => Codes.Read(snip));
-                if (code != null) { Words(code, true, at); return; }
+                var main = false;
+                code = await Task.Run(() => Codes.Read(snip, out main));
+                if (main) { Words(code, true, at); return; }
                 var wait = cfg.Thumbnail ? Show(null, "", null, "READING TEXT", at) : null;
                 try { text = await Task.Run(() => Reader.Read(snip)); } finally { if (wait != null && !wait.IsDisposed) wait.Close(); }
+                if (text.Length == 0 && code != null) { Words(code, true, at); return; }
                 if (text.Length == 0) note = "NO TEXT FOUND";
             }
             catch (Exception e) { note = "COULD NOT READ THE TEXT"; text = e.Message; }
             finally { snip.Dispose(); }
-            if (note == null) { Words(text, false, at); return; }
+            if (note == null) { Words(text, false, at, code); return; }
             var t = Show(null, text, null, note, at);
             t.Click += (s, e) => t.Close();
             t.Add("CLOSE", t.Close);
