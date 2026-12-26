@@ -66,11 +66,17 @@ namespace SnippingTool
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (moving) Location = new Point(Left + e.X - grip.X, Top + e.Y - grip.Y);
+            if (moving) Follow();
             else Cursor = Cross.Contains(e.Location) ? Cursors.Hand : Cursors.SizeAll;
         }
 
-        protected override void OnMouseUp(MouseEventArgs e) { moving = false; }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (moving) Follow();
+            moving = false;
+        }
+
+        void Follow() { var p = MousePosition; Location = new Point(p.X - grip.X, p.Y - grip.Y); }
 
         // -= The wheel resizes around the mouse =-
         protected override void OnMouseWheel(MouseEventArgs e)
