@@ -84,7 +84,8 @@ $qr = New-Object ZXing.BarcodeWriter
 $qr.Format = "QR_CODE"
 $qr.Options = New-Object ZXing.Common.EncodingOptions -Property @{ Width = 180; Height = 180; Margin = 2 }
 $qr.Write("https://github.com/MerrickBro").Save("$env:TEMP\qr.png")
-$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$q = New-Object Windows.Forms.PictureBox; `$q.Image = [Drawing.Image]::FromFile('$env:TEMP\qr.png'); `$q.SizeMode = 'AutoSize'; `$q.Location = '440,170'; `$f.Controls.Add(`$q); `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
+$font = Join-Path (Split-Path $PSScriptRoot) "assets\3270.ttf"
+$job = Start-Process powershell -NoNewWindow -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms,System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.Text = 'TARGET'; `$f.StartPosition = 'Manual'; `$f.Bounds = '120,120,640,420'; `$f.BackColor = '#2060A0'; `$l = New-Object Windows.Forms.Label; `$l.Text = 'SECRET 1234 5678'; `$l.ForeColor = 'White'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font('Arial', 24); `$l.Location = '40,60'; `$f.Controls.Add(`$l); `$q = New-Object Windows.Forms.PictureBox; `$q.Image = [Drawing.Image]::FromFile('$env:TEMP\qr.png'); `$q.SizeMode = 'AutoSize'; `$q.Location = '440,170'; `$f.Controls.Add(`$q); `$c = New-Object Drawing.Text.PrivateFontCollection; `$c.AddFontFile('$font'); foreach (`$i in 0, 1) { `$s = New-Object Windows.Forms.Label; `$s.UseCompatibleTextRendering = `$true; `$s.Font = New-Object Drawing.Font(`$c.Families[0], 17, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel); `$s.Text = ('ReservedFlashlightSlot', 'FlipMods')[`$i]; `$s.ForeColor = ('#E8E8E8', '#646464')[`$i]; `$s.BackColor = '#080808'; `$s.AutoSize = `$true; `$s.Location = ('40,290', '255,290')[`$i]; `$f.Controls.Add(`$s) }; `$f.TopMost = `$true; `$f.Add_Shown({ `$f.TopMost = `$false }); [Windows.Forms.Application]::Run(`$f)"
 Check ([bool](Wait "TARGET")) "test window is up"
 Start-Sleep 1
 [T]::Click(400, 480)
@@ -149,11 +150,6 @@ Check ($c.Width -eq 400) "undo brings the crop back"
 Check (-not (Wait " - Snipping-Tool" $true)) "Esc closes the editor"
 
 # --== TEXT ==--
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
-$langs = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages.Count
-Write-Host "TEXT READER LANGUAGES: $langs"
-if (-not $langs) { Get-WindowsCapability -Online -Name "Language.OCR*en-US*" | Add-WindowsCapability -Online | Out-Null }
 [Windows.Forms.Clipboard]::Clear()
 [T]::Keys(0x5B, 0x10, 0x54)
 Check ([bool](Wait "SNIP")) "Win+Shift+T opens the snip screen"
@@ -163,7 +159,14 @@ Shot "text-mode"
 [T]::Up()
 $c = Text
 Shot "text-copied"
-Check ("$c".Trim() -eq "SECRET 1234 5678") "text goes to the clipboard, got '$c'"
+Check ("$c".Trim() -ceq "SECRET 1234 5678") "text goes to the clipboard, got '$c'"
+[Windows.Forms.Clipboard]::Clear()
+[T]::Keys(0x5B, 0x10, 0x54); $null = Wait "SNIP"; Start-Sleep -Milliseconds 300
+[T]::Drag(@(155, 432, 520, 472), $false)
+Shot "small-text"
+[T]::Up()
+$c = Text
+Check ("$c" -ceq "ReservedFlashlightSlot FlipMods") "small terminal text is read right, got '$c'"
 $null = Hotkey
 [T]::Keys(0x31); [T]::Drag(@(135, 180, 650, 300), $true)
 $t = (Wait "SNIP COPIED") -split "," | ForEach-Object { [int]$_ }
@@ -171,7 +174,7 @@ Start-Sleep 1
 [Windows.Forms.Clipboard]::Clear()
 [T]::Click($t[0] + 97, $t[1] + $t[3] - 25)
 $c = Text
-Check ("$c".Trim() -eq "SECRET 1234 5678") "the thumbnail's TEXT button works, got '$c'"
+Check ("$c".Trim() -ceq "SECRET 1234 5678") "the thumbnail's TEXT button works, got '$c'"
 [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 20, 400
 Start-Sleep 9
 Check ((Workers) -eq 0) "nothing but the listener is left running"

@@ -267,9 +267,9 @@ namespace SnippingTool
             {
                 var code = await Task.Run(() => Codes.Read(snip));
                 if (code != null) { Words(code, true, at); return; }
-                text = await Reader.Read(snip);
-                if (text == null) { note = "NO TEXT READER INSTALLED"; text = "Add one in Windows Settings > Time & language > Language & region."; }
-                else if (text.Length == 0) note = "NO TEXT FOUND";
+                var wait = cfg.Thumbnail ? Show(null, "", null, "READING TEXT", at) : null;
+                try { text = await Task.Run(() => Reader.Read(snip)); } finally { if (wait != null && !wait.IsDisposed) wait.Close(); }
+                if (text.Length == 0) note = "NO TEXT FOUND";
             }
             catch (Exception e) { note = "COULD NOT READ THE TEXT"; text = e.Message; }
             finally { snip.Dispose(); }

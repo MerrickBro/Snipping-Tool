@@ -37,7 +37,25 @@ jobs:
           if ($LASTEXITCODE) { throw "build failed" }
           foreach ($b in @($env:VERSION, "out"), @("0.0.1", "old")) { cmd /c listener\build.cmd $b[0] $b[1]; if ($LASTEXITCODE) { throw "listener build failed" } }
           New-Item -ItemType Directory -Force pkg | Out-Null
-          Copy-Item out/Snipping-Tool.exe, out/Snipping-Tool-Window.exe, out/Snipping-Tool-Window.exe.config, out/zxing.dll, THIRD-PARTY.txt pkg/
+          Copy-Item out/*.exe, out/*.dll, out/*.config, THIRD-PARTY.txt pkg/ -Exclude zxing.presentation.dll, onnxruntime_providers_shared.dll
+          Copy-Item "$env:USERPROFILE/.nuget/packages/microsoft.ml.onnxruntime/1.32.0/ThirdPartyNotices.txt" "pkg/ONNX Runtime notices.txt"
+
+      - name: Text reader
+        shell: pwsh
+        run: |
+          python -m pip download rapidocr==3.10.1 --no-deps --only-binary=:all: -d wheel
+          Copy-Item (Get-Item wheel/*.whl) wheel.zip
+          Expand-Archive wheel.zip wheel/files
+          $want = @{ find = "det", "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"; read = "rec", "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884" }
+          foreach ($k in $want.Keys) {
+            $f = "wheel/files/rapidocr/models/PP-OCRv6_$($want[$k][0])_small.onnx"
+            if ((Get-FileHash $f).Hash -ne $want[$k][1]) { throw "$k is not the expected model" }
+            Copy-Item $f "pkg/$k.onnx"
+          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-Item "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" | Sort-Object FullName | Select-Object -Last 1
+          foreach ($f in "msvcp140", "msvcp140_1", "vcruntime140", "vcruntime140_1") { Copy-Item "$crt\$f.dll" pkg/ -ErrorAction Stop }
+          Get-ChildItem pkg | Format-Table Name, Length
 
       - name: Installer
         shell: pwsh
