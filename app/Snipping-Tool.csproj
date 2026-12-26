@@ -24,7 +24,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.2" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <EmbeddedResource Include="..\assets\3270.ttf" LogicalName="3270.ttf" />
   </ItemGroup>

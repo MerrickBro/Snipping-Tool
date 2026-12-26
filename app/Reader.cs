@@ -1,56 +1,36 @@
 // --== TEXT IN A PICTURE ==--
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading.Tasks;
-using Windows.Graphics.Imaging;
-using Windows.Media.Ocr;
+using System.Windows.Forms;
 
 namespace SnippingTool
 {
     static class Reader
     {
-        // -= The reader built into Windows; null when it has no language installed =-
-        public static async Task<string> Read(Bitmap snip)
+        // -= Chinese, Japanese and Korean only for people who type them, icons look like them =-
+        static bool Asian()
         {
-            var engine = OcrEngine.TryCreateFromUserProfileLanguages();
-            if (engine == null)
-            {
-                var any = OcrEngine.AvailableRecognizerLanguages.FirstOrDefault();
-                if (any == null) return null;
-                engine = OcrEngine.TryCreateFromLanguage(any);
-            }
-            using (var big = Enlarge(snip, (int)OcrEngine.MaxImageDimension))
-            {
-                var d = big.LockBits(new Rectangle(Point.Empty, big.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-                var bytes = new byte[d.Stride * d.Height];
-                Marshal.Copy(d.Scan0, bytes, 0, bytes.Length);
-                big.UnlockBits(d);
-                using (var picture = SoftwareBitmap.CreateCopyFromBuffer(bytes.AsBuffer(), BitmapPixelFormat.Bgra8, big.Width, big.Height, BitmapAlphaMode.Ignore))
-                    return string.Join(Environment.NewLine, (await engine.RecognizeAsync(picture)).Lines.Select(l => l.Text));
-            }
+            return InputLanguage.InstalledInputLanguages.Cast<InputLanguage>().Select(l => l.Culture).Concat(new[] { CultureInfo.CurrentUICulture }).Any(c => new[] { "zh", "ja", "ko" }.Contains(c.TwoLetterISOLanguageName));
         }
 
-        // -= Screen text is small for the reader, so double it and leave a margin =-
-        static Bitmap Enlarge(Bitmap b, int most)
+        public static string Read(Bitmap snip)
         {
-            const int edge = 24;
-            var zoom = Math.Min(2f, (most - 2 * edge) / (float)Math.Max(b.Width, b.Height));
-            int w = Math.Max(1, (int)(b.Width * zoom)), h = Math.Max(1, (int)(b.Height * zoom));
-            var to = new Bitmap(w + 2 * edge, h + 2 * edge, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(to))
+            int w = snip.Width, h = snip.Height;
+            var pixels = new byte[w * h * 3];
+            using (var flat = new Bitmap(w, h, PixelFormat.Format24bppRgb))
             {
-                var back = b.GetPixel(0, 0);
-                g.Clear(back.A == 0 ? Color.White : back);
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                g.DrawImage(b, new Rectangle(edge, edge, w, h));
+                using (var g = Graphics.FromImage(flat)) { g.Clear(Color.White); g.DrawImage(snip, new Rectangle(0, 0, w, h)); }
+                var d = flat.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                for (var y = 0; y < h; y++) Marshal.Copy(d.Scan0 + y * d.Stride, pixels, y * w * 3, w * 3);
+                flat.UnlockBits(d);
             }
-            return to;
+            var dir = AppDomain.CurrentDomain.BaseDirectory;
+            using (var lines = new Lines(Path.Combine(dir, "find.onnx"), Path.Combine(dir, "read.onnx"), Asian())) return lines.Read(pixels, w, h);
         }
     }
 }
