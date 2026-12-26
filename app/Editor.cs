@@ -301,7 +301,7 @@ namespace SnippingTool
             canvas.Invalidate();
         }
 
-        void Up(object s, MouseEventArgs e) { if (drawing && e.Button == MouseButtons.Left) { drawing = false; Commit(); } }
+        void Up(object s, MouseEventArgs e) { if (drawing && e.Button == MouseButtons.Left) { Move(s, e); drawing = false; Commit(); } }
 
         // -= Keep the mark being made, if there is anything to it =-
         void Commit()
